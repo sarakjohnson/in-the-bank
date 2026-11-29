@@ -1,0 +1,56 @@
+/* Exact proposed colors. Opt in on a scoped container; this does not restyle the PWA. */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('../fonts/PlusJakartaSans-Variable.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+.itb-design-concept {
+  --itb-background: #F5F4F9;
+  --itb-surface: #FFFFFF;
+  --itb-ink: #131313;
+  --itb-warm-blush: #EEDBD1;
+  --itb-soft-olive: #8E9867;
+  --itb-periwinkle: #BEC8F9;
+  --itb-sea-glass: #C9E0DD;
+  --itb-butter-yellow: #F3DE8A;
+  --itb-dusty-coral: #E29480;
+  --itb-cornflower: #7DA3D6;
+  --itb-font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --itb-display-size-min: 36px;
+  --itb-display-size-max: 40px;
+  --itb-display-weight: 500;
+  --itb-page-title-size-min: 28px;
+  --itb-page-title-size-max: 32px;
+  --itb-body-size-min: 15px;
+  --itb-body-size-max: 16px;
+  --itb-caption-size-min: 12px;
+  --itb-caption-size-max: 13px;
+  --itb-quantity-weight: 600;
+  --itb-quantity-numerals: tabular-nums;
+  --itb-card-radius-min: 28px;
+  --itb-card-radius-max: 32px;
+  --itb-button-radius-min: 20px;
+  --itb-button-radius-max: 24px;
+  --itb-space-1: 4px;
+  --itb-space-2: 8px;
+  --itb-space-3: 12px;
+  --itb-space-4: 16px;
+  --itb-space-5: 24px;
+  --itb-space-6: 32px;
+  --itb-cook-ingredients-mobile: 38%;
+  --itb-cook-instructions-mobile: 62%;
+  --itb-cook-ingredients-tablet: 35%;
+  --itb-cook-instructions-tablet: 65%;
+  --itb-status-not-prepared: var(--itb-background);
+  --itb-status-ready: var(--itb-sea-glass);
+  --itb-status-partial: var(--itb-butter-yellow);
+  --itb-status-storage-concern: var(--itb-dusty-coral);
+  /* Reconstruction choices: the source leaves these exact values open. */
+  --itb-status-frozen: var(--itb-periwinkle);
+  --itb-display-tracking: -0.04em;
+  --itb-card-radius: 32px;
+  --itb-button-radius: 24px;
+}

@@ -1,0 +1,230 @@
+{
+  "status": "pass",
+  "svgCount": 16,
+  "phoneMockupCount": 14,
+  "pngScale": 2,
+  "exactPaletteParity": true,
+  "inkContrastRatios": {
+    "background": 16.98,
+    "surface": 18.58,
+    "warm-blush": 13.88,
+    "soft-olive": 6.05,
+    "periwinkle": 11.34,
+    "sea-glass": 13.44,
+    "butter-yellow": 13.83,
+    "dusty-coral": 7.77,
+    "cornflower": 7.15
+  },
+  "whiteOnInkContrastRatio": 18.58,
+  "contrastScope": "Only listed text foreground/background pairs; not a full WCAG audit.",
+  "originalReference": {
+    "onlyLocation": "private-reference/inspiration-original.png",
+    "sha256": "bc657e2f35c4057c72b58818f79036b7855791043672232202a84a48c7b591ba",
+    "png": {
+      "width": 2048,
+      "height": 1536,
+      "crcValid": true,
+      "decompressed": true
+    }
+  },
+  "overview": {
+    "width": 2480,
+    "height": 3940,
+    "crcValid": true,
+    "decompressed": true
+  },
+  "assets": [
+    {
+      "file": "mockups/01-today-dashboard.svg",
+      "xmlValid": true,
+      "embeddedFont": true,
+      "textInCanvas": true,
+      "png": {
+        "width": 780,
+        "height": 1688,
+        "crcValid": true,
+        "decompressed": true
+      }
+    },
+    {
+      "file": "mockups/02-cook-mode-split-screen.svg",
+      "xmlValid": true,
+      "embeddedFont": true,
+      "textInCanvas": true,
+      "png": {
+        "width": 780,
+        "height": 1688,
+        "crcValid": true,
+        "decompressed": true
+      }
+    },
+    {
+      "file": "mockups/03-cook-mode-ingredient-drawer.svg",
+      "xmlValid": true,
+      "embeddedFont": true,
+      "textInCanvas": true,
+      "png": {
+        "width": 640,
+        "height": 1688,
+        "crcValid": true,
+        "decompressed": true
+      }
+    },
+    {
+      "file": "mockups/04-prep-not-prepared.svg",
+      "xmlValid": true,
+      "embeddedFont": true,
+      "textInCanvas": true,
+      "png": {
+        "width": 780,
+        "height": 1688,
+        "crcValid": true,
+        "decompressed": true
+      }
+    },
+    {
+      "file": "mockups/05-prep-partial.svg",
+      "xmlValid": true,
+      "embeddedFont": true,
+      "textInCanvas": true,
+      "png": {
+        "width": 780,
+        "height": 1688,
+        "crcValid": true,
+        "decompressed": true
+      }
+    },
+    {
+      "file": "mockups/06-prep-ready.svg",
+      "xmlValid": true,
+      "embeddedFont": true,
+      "textInCanvas": true,
+      "png": {
+        "width": 780,
+        "height": 1688,
+        "crcValid": true,
+        "decompressed": true
+      }
+    },
+    {
+      "file": "mockups/07-prep-frozen.svg",
+      "xmlValid": true,
+      "embeddedFont": true,
+      "textInCanvas": true,
+      "png": {
+        "width": 780,
+        "height": 1688,
+        "crcValid": true,
+        "decompressed": true
+      }
+    },
+    {
+      "file": "mockups/08-prep-storage-check.svg",
+      "xmlValid": true,
+      "embeddedFont": true,
+      "textInCanvas": true,
+      "png": {
+        "width": 780,
+        "height": 1688,
+        "crcValid": true,
+        "decompressed": true
+      }
+    },
+    {
+      "file": "mockups/09-ready-to-cook-inventory.svg",
+      "xmlValid": true,
+      "embeddedFont": true,
+      "textInCanvas": true,
+      "png": {
+        "width": 780,
+        "height": 1688,
+        "crcValid": true,
+        "decompressed": true
+      }
+    },
+    {
+      "file": "mockups/10-ready-to-cook-batch-details.svg",
+      "xmlValid": true,
+      "embeddedFont": true,
+      "textInCanvas": true,
+      "png": {
+        "width": 780,
+        "height": 1688,
+        "crcValid": true,
+        "decompressed": true
+      }
+    },
+    {
+      "file": "mockups/11-bank-mosaic-progress.svg",
+      "xmlValid": true,
+      "embeddedFont": true,
+      "textInCanvas": true,
+      "png": {
+        "width": 780,
+        "height": 1688,
+        "crcValid": true,
+        "decompressed": true
+      }
+    },
+    {
+      "file": "mockups/12-bank-mosaic-complete.svg",
+      "xmlValid": true,
+      "embeddedFont": true,
+      "textInCanvas": true,
+      "png": {
+        "width": 780,
+        "height": 1688,
+        "crcValid": true,
+        "decompressed": true
+      }
+    },
+    {
+      "file": "mockups/13-progress-vault-alternative.svg",
+      "xmlValid": true,
+      "embeddedFont": true,
+      "textInCanvas": true,
+      "png": {
+        "width": 780,
+        "height": 1688,
+        "crcValid": true,
+        "decompressed": true
+      }
+    },
+    {
+      "file": "mockups/14-progress-finish-line-alternative.svg",
+      "xmlValid": true,
+      "embeddedFont": true,
+      "textInCanvas": true,
+      "png": {
+        "width": 780,
+        "height": 1688,
+        "crcValid": true,
+        "decompressed": true
+      }
+    },
+    {
+      "file": "components/prep-status-variants.svg",
+      "xmlValid": true,
+      "embeddedFont": true,
+      "textInCanvas": true,
+      "png": {
+        "width": 2160,
+        "height": 1520,
+        "crcValid": true,
+        "decompressed": true
+      }
+    },
+    {
+      "file": "palette/palette-swatch-sheet.svg",
+      "xmlValid": true,
+      "embeddedFont": true,
+      "textInCanvas": true,
+      "png": {
+        "width": 2160,
+        "height": 1920,
+        "crcValid": true,
+        "decompressed": true
+      }
+    }
+  ]
+}

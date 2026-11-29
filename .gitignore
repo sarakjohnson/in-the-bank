@@ -19,3 +19,6 @@ in-the-bank-household*.json
 in-the-bank-private*.json
 *.docx
 *.zip
+
+# Third-party inspiration with unverified redistribution rights
+design/private-reference/

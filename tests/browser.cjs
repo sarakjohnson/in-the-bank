@@ -4,7 +4,8 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { chromium, webkit } = require('playwright');
-const { build } = require('../scripts/build.cjs');
+const { build, PUBLIC_FILES } = require('../scripts/build.cjs');
+const cacheVersion='v'+require('../package.json').version;
 const { createServer } = require('../scripts/serve.cjs');
 const { household } = require('./helpers.cjs');
 const STORE = 'in-the-bank:v1', PRIVATE = 'in-the-bank:private:v1';
@@ -12,7 +13,7 @@ const output = path.resolve(__dirname, '../test-results');
 let version = false, breakPrecache = false;
 const server = createServer(build(), (file, bytes) => {
   if (breakPrecache && file === 'icon-512.png') throw Error('Synthetic asset failure');
-  return file === 'sw.js' && version ? Buffer.from(bytes.toString().replace('v0.1.1', 'v0.1.1-test-update')) : bytes;
+  return file === 'sw.js' && version ? Buffer.from(bytes.toString().replace(cacheVersion, cacheVersion+'-test-update')) : bytes;
 });
 
 async function check(name, fn) { await fn(); console.log(`PASS ${name}`); }
@@ -20,7 +21,7 @@ async function assertLayout(page) {
   const result = await page.evaluate(() => ({ width: innerWidth, content: document.documentElement.scrollWidth }));
   assert.ok(result.content <= result.width + 1, `horizontal overflow: ${JSON.stringify(result)}`);
 }
-const nav = (page, tab) => page.locator(`[data-a="nav"][data-v="${tab}"]`).click();
+const nav = async (page, tab) => { if(['library','prep'].includes(tab)){await page.locator('#nav [data-v="cook"]').click();await page.locator(`[data-a="cookview"][data-v="${tab}"]`).click();}else await page.locator(`#nav [data-a="nav"][data-v="${tab}"]`).click(); };
 async function ready(page, url) {
   await page.goto(url);
   await page.locator('#nav button').first().waitFor();
@@ -61,6 +62,7 @@ async function downloadJSON(page, action) {
             if (w < 3) await page.getByRole('button', { name: 'Next week', exact: true }).click();
           }
           for (let w = 0; w < 3; w++) await page.getByRole('button', { name: 'Previous week', exact: true }).click();
+          await nav(page,'today');await assertLayout(page);await nav(page,'plan');
         }
         await page.setViewportSize({ width: 390, height: 844 });
         await page.screenshot({ path: path.join(output, `${name}-plan.png`), fullPage: true });
@@ -73,6 +75,7 @@ async function downloadJSON(page, action) {
         await page.getByRole('button', { name: 'Previous week', exact: true }).click();
         await nav(page, 'progress');
         assert.ok((await page.locator('.bankday').evaluateAll(els => els.map(el => el.getBoundingClientRect().width))).every(w => w >= 44));
+        assert.ok((await page.locator('select').evaluateAll(els => els.map(el => el.getBoundingClientRect().height))).every(h => h >= 44));
         await page.setViewportSize({ width: 390, height: 844 });
       });
       await check(`${name}: banking and private check-ins persist; household export excludes them`, async () => {
@@ -206,7 +209,7 @@ async function downloadJSON(page, action) {
           return { scope: r.scope, assets: (await cache.keys()).map(r => new URL(r.url).pathname) };
         });
         assert.equal(info.scope, app);
-        assert.equal(info.assets.length, 9);
+        assert.equal(info.assets.length, PUBLIC_FILES.length);
         assert.ok(info.assets.every(x => x.startsWith('/in-the-bank/')));
         assert.ok(!info.assets.some(x => /private|journal|requirements/i.test(x)));
         // A real server outage exercises cache navigation without WebKit's
@@ -232,7 +235,7 @@ async function downloadJSON(page, action) {
           const reloaded = page.waitForEvent('load');
           await page.locator('[data-a="swupdate"]').click();
           await reloaded;
-          await page.waitForFunction(async () => (await caches.keys()).some(k => k.endsWith('test-update')) && !(await caches.keys()).some(k => k.endsWith(':v0.1.1')));
+          await page.waitForFunction(async version => (await caches.keys()).some(k => k.endsWith('test-update')) && !(await caches.keys()).some(k => k.endsWith(':'+version)), cacheVersion);
           const cachesAfter = await page.evaluate(() => caches.keys());
           assert.ok(cachesAfter.includes('unrelated-app-cache'));
           assert.ok(cachesAfter.includes('in-the-bank:http://other-scope/:v-old'));
@@ -256,6 +259,71 @@ async function downloadJSON(page, action) {
       assert.deepEqual(errors, [], `${name} uncaught errors`);
       await context.close();
 
+      await check(`${name}: artwork selection, individual mosaic tiles and undo preserve progress`, async () => {
+        const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+        const p = await c.newPage();
+        await p.clock.install({ time: new Date('2026-12-10T12:00:00-07:00') });
+        await ready(p, app);
+        await p.screenshot({ path: path.join(output, `${name}-design-today.png`), fullPage: true });
+        await nav(p, 'progress');
+        assert.equal(await p.locator('.mosaic-grid .bankday').count(), 26);
+        for (const i of [0, 2, 5]) await p.locator(`.mosaic-grid [data-i="${i}"]`).click();
+        assert.equal(await p.locator('#banked-tiles rect').count(), 3);
+        const before = await p.evaluate(() => JSON.parse(localStorage.getItem('in-the-bank:private:v1')).bank);
+        await p.locator('.artwork-library summary').click();
+        const painting = await p.locator('[data-a="artwork"]').nth(1).getAttribute('data-id');
+        await p.locator('[data-a="artwork"]').nth(1).click();
+        assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('in-the-bank:private:v1')).bank), before);
+        await p.reload();await nav(p, 'progress');
+        assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('in-the-bank:ui:v1')).artwork), painting);
+        assert.equal(await p.locator('#banked-tiles rect').count(), 3);
+        await p.locator('.mosaic-grid [data-i="2"]').click();
+        assert.equal(await p.locator('#banked-tiles rect').count(), 2);
+        assert.equal(await p.locator('.mosaic-grid [data-i="0"]').getAttribute('aria-pressed'), 'true');
+        assert.equal(await p.locator('.mosaic-grid [data-i="5"]').getAttribute('aria-pressed'), 'true');
+        for (const i of [1, 2, 4, 6, 8, 9, 10]) await p.locator(`.mosaic-grid [data-i="${i}"]`).click();
+        await p.clock.runFor(3000);
+        await p.screenshot({ path: path.join(output, `${name}-design-bank.png`), fullPage: true });
+        await p.clock.setSystemTime(new Date('2026-12-24T12:00:00-07:00'));
+        await p.reload();await nav(p, 'progress');
+        for (let i = 0; i < 26; i++) if (await p.locator(`.mosaic-grid [data-i="${i}"]`).getAttribute('aria-pressed') !== 'true') await p.locator(`.mosaic-grid [data-i="${i}"]`).click();
+        assert.equal(await p.locator('#banked-tiles rect').count(), 26);
+        await p.screenshot({ path: path.join(output, `${name}-design-bank-complete.png`), fullPage: true });
+        await c.close();
+      });
+      await check(`${name}: cook checklists, pane positions and component return persist without consuming stock`, async () => {
+        const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+        const p = await c.newPage();
+        await p.clock.install({ time: new Date('2026-11-29T12:00:00-07:00') });
+        await ready(p, app);await nav(p, 'library');
+        await p.locator('[data-a="recipe"][data-id="padthai"]').click();
+        await p.locator('.cooking-ingredients [data-change="cookingredient"]').first().check();
+        await p.locator('[data-change="cookstep"]').first().check();
+        const right = await p.locator('.cooking-directions').evaluate(el => { el.scrollTop = 80; return el.scrollTop; });
+        assert.ok(right > 0);
+        await p.locator('.cooking-ingredients [data-a="component"]').first().click();
+        await p.locator('[data-a="cookback"]').click();
+        assert.ok(await p.locator('[data-change="cookstep"]').first().isChecked());
+        assert.ok(await p.locator('.cooking-ingredients [data-change="cookingredient"]').first().isChecked());
+        assert.equal(await p.locator('.cooking-directions').evaluate(el => el.scrollTop), right);
+        await p.locator('[data-a="close"]').click();
+        assert.equal(await p.evaluate(() => localStorage.getItem('in-the-bank:v1')), null);
+        assert.equal(await p.evaluate(() => localStorage.getItem('in-the-bank:private:v1')), null);
+        await p.reload();await nav(p, 'library');await p.locator('[data-a="recipe"][data-id="padthai"]').click();
+        assert.ok(await p.locator('[data-change="cookstep"]').first().isChecked());
+        await p.locator('[data-a="cooklayout"]').click();
+        assert.ok(await p.locator('.cooking-ingredients').isHidden());
+        await p.locator('[data-a="cooklayout"]').click();
+        assert.ok(await p.locator('.cooking-ingredients').isVisible());
+        await p.screenshot({ path: path.join(output, `${name}-design-cook.png`) });
+        await p.setViewportSize({ width: 320, height: 844 });
+        assert.ok(await p.locator('.cooking-ingredients').isHidden());
+        await p.locator('.ingredient-drawer summary').click();
+        assert.ok(await p.locator('.ingredient-drawer [data-change="cookingredient"]').first().isChecked());
+        await assertLayout(p);
+        await p.screenshot({ path: path.join(output, `${name}-design-drawer.png`) });
+        await c.close();
+      });
       await check(`${name}: failed shared save is visible; private save still succeeds`, async () => {
         const c = await browser.newContext();
         await c.addInitScript(() => {
@@ -265,6 +333,7 @@ async function downloadJSON(page, action) {
         const p = await c.newPage();
         await p.clock.install({ time: new Date('2026-11-29T12:00:00-07:00') });
         await p.goto(app);
+        await nav(p, 'plan');
         await p.locator('[data-a="bank"][data-i="0"]').click();
         assert.match(await p.locator('#app-status').innerText(), /Could not save household/);
         assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('in-the-bank:private:v1')).bank['2026-11-29']), true);
@@ -279,6 +348,7 @@ async function downloadJSON(page, action) {
         const p = await c.newPage();
         await p.clock.install({ time: new Date('2026-11-29T12:00:00-07:00') });
         await p.goto(app);
+        await nav(p, 'plan');
         await p.locator('[data-a="bank"][data-i="0"]').click();
         assert.match(await p.locator('#app-status').innerText(), /could not be loaded/);
         assert.match(await p.locator('#app-status').innerText(), /Offline support could not start/);

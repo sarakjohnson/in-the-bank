@@ -1,14 +1,19 @@
 {
   "name": "in-the-bank",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Local-first household meal planning PWA",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "node --test tests/engine.test.cjs tests/build.test.cjs",
     "test:browser": "node tests/browser.cjs",
     "build": "node scripts/build.cjs",
-    "start": "node scripts/serve.cjs"
+    "start": "node scripts/serve.cjs",
+    "test:artwork": "node scripts/check-artwork.cjs"
   },
-  "devDependencies": { "playwright": "1.62.1" }
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
 }

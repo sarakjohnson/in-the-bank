@@ -1,6 +1,6 @@
 # In the Bank
 
-A phone-first pescatarian meal-planning and wellness PWA. This v0.1.1 baseline continues the supplied v0.1 application: botanical design, 40 recipes/components and the November 29–December 24, 2026 plan. The production app uses vanilla HTML/CSS/JavaScript with no runtime dependencies, trackers or network calls for app data.
+A phone-first pescatarian meal-planning and wellness PWA. This v0.1.2 baseline continues the supplied v0.1 application: the adopted pastel botanical design, 40 recipes/components and the November 29–December 24, 2026 plan. The production app uses vanilla HTML/CSS/JavaScript with no runtime dependencies, trackers or network calls for app data.
 
 ## Run and validate
 
@@ -29,7 +29,8 @@ On Linux CI, use `npx playwright install --with-deps chromium webkit`. Browser t
 - `data.js`: seed recipes, source attribution and four display weeks (8/7/7/4 days).
 - `engine.js`: pure recipe graph expansion, servings/leftovers, compatible-unit aggregation, King Soopers batching, progress/date helpers and household validation/export projection.
 - `app.js`: existing DOM views/actions, separate local stores, clipboard/export/import, save/offline/update status.
-- `style.css`: original botanical palette and responsive layout, enlarged controls and safe-area spacing.
+- `style.css`: the adopted design kit’s palette, locally bundled Plus Jakarta Sans, floating dock, cooking panes/drawer and accessible mobile controls.
+- `artworks.js` and `assets/artworks/`: seven verified public-domain paintings for the date-by-date mosaic, with credits, rights metadata and at least two palette matches each.
 - `sw.js`: public-shell offline cache isolated to the installation path; user-accepted updates.
 - `scripts/`: an explicit public-file build and preview server. `dist/` is generated and ignored.
 - `tests/`: Node domain/build tests and Playwright interaction/PWA checks.
@@ -49,6 +50,12 @@ Local storage is unencrypted and accessible to anyone using that browser profile
 [Deployment instructions](docs/DEPLOYMENT.md) explain the GitHub Pages workflow and release steps. The workflow validates PRs and deploys `dist/` only from `main` after Pages is configured. This development task prepares and commits the workflow; it does not push or publish a website.
 
 The manifest has relative start/scope URLs, standalone display and 192/512px icons. Supported installation needs HTTPS or localhost; iPhone Safari uses Share → Add to Home Screen. See the [MDN installability guide](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable) and [installation guide](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Installing). First use needs a connection to cache the shell; recipe source links always need internet.
+
+## Adopted design and painting mosaic
+
+The app follows `design/` and [the design system](docs/DESIGN_SYSTEM.md): Today / Plan / Cook / Shop / Bank navigation, pastel cards, a local font and a painting mosaic. Cook mode keeps ingredient and instruction panes independent and supports an ingredient drawer, component return and device-local checklists. These checkmarks do not consume inventory. Recipes and Weekly Cookup live under Cook.
+
+Painting choice and cooking checklists/positions use `in-the-bank:ui:v1`, separate from shared household and private wellness exports. Each completed date reveals its own tile; changing paintings preserves progress. The seven original-color paintings are cached for offline use. Read [artwork provenance and selection](docs/ARTWORK.md) and run `npm run test:artwork` to verify actual pixels against the two-color criterion. The full reference kit remains outside the public build, except its reviewed font/token/icon assets; `private-reference/` was not copied or published.
 
 ## Product status
 

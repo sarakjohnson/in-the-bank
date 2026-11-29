@@ -4,6 +4,8 @@
 
 Preserve the supplied application and botanical UI. Separate pure calculations from DOM code, correct leftover quantities and compatible-unit aggregation, validate persisted/imported state, whitelist household exports and preserve copied attribution. Establish automated domain and real-browser checks. Add scoped offline caching, visible failure states, a public-file build and GitHub Pages workflow. Commit the validated baseline without publishing it.
 
+The v0.1.2 design update adopts the supplied pastel botanical system, Today dashboard, floating navigation, split cooking view/drawer and seven verified public-domain mosaic paintings. It keeps the existing recipe engine and private/shared storage boundaries. Prepared inventory remains v0.4.
+
 Exit: automated checks pass; audit/limitations are documented; physical iPhone installation checklist is ready. Hosted HTTPS and actual iPhone installation must be verified after publishing before claiming full device acceptance.
 
 ## v0.2 Authentication and shared household persistence

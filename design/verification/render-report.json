@@ -1,0 +1,166 @@
+{
+  "renderer": "Playwright Chromium",
+  "scale": 2,
+  "assets": [
+    {
+      "file": "mockups/01-today-dashboard.svg",
+      "fontLoaded": true,
+      "textCount": 26,
+      "overflow": [],
+      "mosaicTiles": 0,
+      "bankedTiles": 0,
+      "pngWidth": 780,
+      "pngHeight": 1688
+    },
+    {
+      "file": "mockups/02-cook-mode-split-screen.svg",
+      "fontLoaded": true,
+      "textCount": 46,
+      "overflow": [],
+      "mosaicTiles": 0,
+      "bankedTiles": 0,
+      "pngWidth": 780,
+      "pngHeight": 1688
+    },
+    {
+      "file": "mockups/03-cook-mode-ingredient-drawer.svg",
+      "fontLoaded": true,
+      "textCount": 24,
+      "overflow": [],
+      "mosaicTiles": 0,
+      "bankedTiles": 0,
+      "pngWidth": 640,
+      "pngHeight": 1688
+    },
+    {
+      "file": "mockups/04-prep-not-prepared.svg",
+      "fontLoaded": true,
+      "textCount": 46,
+      "overflow": [],
+      "mosaicTiles": 0,
+      "bankedTiles": 0,
+      "pngWidth": 780,
+      "pngHeight": 1688
+    },
+    {
+      "file": "mockups/05-prep-partial.svg",
+      "fontLoaded": true,
+      "textCount": 46,
+      "overflow": [],
+      "mosaicTiles": 0,
+      "bankedTiles": 0,
+      "pngWidth": 780,
+      "pngHeight": 1688
+    },
+    {
+      "file": "mockups/06-prep-ready.svg",
+      "fontLoaded": true,
+      "textCount": 46,
+      "overflow": [],
+      "mosaicTiles": 0,
+      "bankedTiles": 0,
+      "pngWidth": 780,
+      "pngHeight": 1688
+    },
+    {
+      "file": "mockups/07-prep-frozen.svg",
+      "fontLoaded": true,
+      "textCount": 46,
+      "overflow": [],
+      "mosaicTiles": 0,
+      "bankedTiles": 0,
+      "pngWidth": 780,
+      "pngHeight": 1688
+    },
+    {
+      "file": "mockups/08-prep-storage-check.svg",
+      "fontLoaded": true,
+      "textCount": 46,
+      "overflow": [],
+      "mosaicTiles": 0,
+      "bankedTiles": 0,
+      "pngWidth": 780,
+      "pngHeight": 1688
+    },
+    {
+      "file": "mockups/09-ready-to-cook-inventory.svg",
+      "fontLoaded": true,
+      "textCount": 29,
+      "overflow": [],
+      "mosaicTiles": 0,
+      "bankedTiles": 0,
+      "pngWidth": 780,
+      "pngHeight": 1688
+    },
+    {
+      "file": "mockups/10-ready-to-cook-batch-details.svg",
+      "fontLoaded": true,
+      "textCount": 28,
+      "overflow": [],
+      "mosaicTiles": 0,
+      "bankedTiles": 0,
+      "pngWidth": 780,
+      "pngHeight": 1688
+    },
+    {
+      "file": "mockups/11-bank-mosaic-progress.svg",
+      "fontLoaded": true,
+      "textCount": 44,
+      "overflow": [],
+      "mosaicTiles": 26,
+      "bankedTiles": 9,
+      "pngWidth": 780,
+      "pngHeight": 1688
+    },
+    {
+      "file": "mockups/12-bank-mosaic-complete.svg",
+      "fontLoaded": true,
+      "textCount": 44,
+      "overflow": [],
+      "mosaicTiles": 26,
+      "bankedTiles": 26,
+      "pngWidth": 780,
+      "pngHeight": 1688
+    },
+    {
+      "file": "mockups/13-progress-vault-alternative.svg",
+      "fontLoaded": true,
+      "textCount": 20,
+      "overflow": [],
+      "mosaicTiles": 0,
+      "bankedTiles": 0,
+      "pngWidth": 780,
+      "pngHeight": 1688
+    },
+    {
+      "file": "mockups/14-progress-finish-line-alternative.svg",
+      "fontLoaded": true,
+      "textCount": 19,
+      "overflow": [],
+      "mosaicTiles": 0,
+      "bankedTiles": 0,
+      "pngWidth": 780,
+      "pngHeight": 1688
+    },
+    {
+      "file": "components/prep-status-variants.svg",
+      "fontLoaded": true,
+      "textCount": 28,
+      "overflow": [],
+      "mosaicTiles": 0,
+      "bankedTiles": 0,
+      "pngWidth": 2160,
+      "pngHeight": 1520
+    },
+    {
+      "file": "palette/palette-swatch-sheet.svg",
+      "fontLoaded": true,
+      "textCount": 29,
+      "overflow": [],
+      "mosaicTiles": 0,
+      "bankedTiles": 0,
+      "pngWidth": 2160,
+      "pngHeight": 1920
+    }
+  ]
+}

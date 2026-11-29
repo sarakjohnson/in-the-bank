@@ -1,0 +1,114 @@
+[
+  {
+    "file": "mockups/01-today-dashboard.svg",
+    "width": 390,
+    "height": 844,
+    "kind": "screen",
+    "title": "Today dashboard \u2014 pastel meal planning"
+  },
+  {
+    "file": "mockups/02-cook-mode-split-screen.svg",
+    "width": 390,
+    "height": 844,
+    "kind": "screen",
+    "title": "Cook Mode \u2014 Ready to use"
+  },
+  {
+    "file": "mockups/03-cook-mode-ingredient-drawer.svg",
+    "width": 320,
+    "height": 844,
+    "kind": "screen",
+    "title": "Cook Mode \u2014 narrow-screen ingredient drawer"
+  },
+  {
+    "file": "mockups/04-prep-not-prepared.svg",
+    "width": 390,
+    "height": 844,
+    "kind": "screen",
+    "title": "Cook Mode \u2014 Not prepared"
+  },
+  {
+    "file": "mockups/05-prep-partial.svg",
+    "width": 390,
+    "height": 844,
+    "kind": "screen",
+    "title": "Cook Mode \u2014 Partially prepared"
+  },
+  {
+    "file": "mockups/06-prep-ready.svg",
+    "width": 390,
+    "height": 844,
+    "kind": "screen",
+    "title": "Cook Mode \u2014 Ready to use"
+  },
+  {
+    "file": "mockups/07-prep-frozen.svg",
+    "width": 390,
+    "height": 844,
+    "kind": "screen",
+    "title": "Cook Mode \u2014 Frozen \u00b7 thaw first"
+  },
+  {
+    "file": "mockups/08-prep-storage-check.svg",
+    "width": 390,
+    "height": 844,
+    "kind": "screen",
+    "title": "Cook Mode \u2014 Check storage"
+  },
+  {
+    "file": "mockups/09-ready-to-cook-inventory.svg",
+    "width": 390,
+    "height": 844,
+    "kind": "screen",
+    "title": "Ready to Cook \u2014 prepared component inventory"
+  },
+  {
+    "file": "mockups/10-ready-to-cook-batch-details.svg",
+    "width": 390,
+    "height": 844,
+    "kind": "screen",
+    "title": "Ready to Cook \u2014 batch detail and confirmed consumption"
+  },
+  {
+    "file": "mockups/11-bank-mosaic-progress.svg",
+    "width": 390,
+    "height": 844,
+    "kind": "screen",
+    "title": "Cumulative progress \u2014 The December mosaic in progress"
+  },
+  {
+    "file": "mockups/12-bank-mosaic-complete.svg",
+    "width": 390,
+    "height": 844,
+    "kind": "screen",
+    "title": "Cumulative progress \u2014 The December mosaic completed"
+  },
+  {
+    "file": "mockups/13-progress-vault-alternative.svg",
+    "width": 390,
+    "height": 844,
+    "kind": "screen",
+    "title": "Cumulative progress \u2014 Fill the vault in progress"
+  },
+  {
+    "file": "mockups/14-progress-finish-line-alternative.svg",
+    "width": 390,
+    "height": 844,
+    "kind": "screen",
+    "title": "Cumulative progress \u2014 Reach the flag in progress"
+  },
+  {
+    "file": "components/prep-status-variants.svg",
+    "width": 1080,
+    "height": 760,
+    "kind": "component",
+    "title": "Prep-aware status system \u2014 all five states"
+  },
+  {
+    "file": "palette/palette-swatch-sheet.svg",
+    "width": 1080,
+    "height": 960,
+    "kind": "palette",
+    "title": "In the Bank \u2014 exact proposed color palette"
+  }
+]

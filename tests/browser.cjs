@@ -291,7 +291,7 @@ async function downloadJSON(page, action) {
         await p.screenshot({ path: path.join(output, `${name}-design-bank-complete.png`), fullPage: true });
         await c.close();
       });
-      await check(`${name}: cook checklists, pane positions and component return persist without consuming stock`, async () => {
+      await check(`${name}: recipe metadata scrolls away; reading position, checklists and component return persist`, async () => {
         const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
         const p = await c.newPage();
         await p.clock.install({ time: new Date('2026-11-29T12:00:00-07:00') });
@@ -299,13 +299,31 @@ async function downloadJSON(page, action) {
         await p.locator('[data-a="recipe"][data-id="padthai"]').click();
         await p.locator('.cooking-ingredients [data-change="cookingredient"]').first().check();
         await p.locator('[data-change="cookstep"]').first().check();
-        const right = await p.locator('.cooking-directions').evaluate(el => { el.scrollTop = 80; return el.scrollTop; });
-        assert.ok(right > 0);
+        const reading = p.locator('.cook-reading');
+        const readerPosition = await reading.evaluate(el => {
+          const layout = el.querySelector('.cooking-layout');
+          el.scrollTop += layout.getBoundingClientRect().top - el.getBoundingClientRect().top - 16;
+          return el.scrollTop;
+        });
+        assert.ok(readerPosition > 200, 'Recipe metadata should scroll away');
+        const workspace = await p.evaluate(() => {
+          const reader = document.querySelector('.cook-reading').getBoundingClientRect();
+          return {
+            titleBottom: document.querySelector('.cooking-title').getBoundingClientRect().bottom,
+            controlsBottom: document.getElementById('variation').getBoundingClientRect().bottom,
+            readerTop: reader.top,
+            readerHeight: reader.height,
+            ingredientHeight: document.querySelector('.cooking-ingredients').getBoundingClientRect().height
+          };
+        });
+        assert.ok(workspace.titleBottom <= workspace.readerTop, 'Title must leave the reading viewport');
+        assert.ok(workspace.controlsBottom <= workspace.readerTop, 'Variation controls must leave the reading viewport');
+        assert.ok(workspace.ingredientHeight >= workspace.readerHeight * .85, 'Ingredients should use the available reading space');
         await p.locator('.cooking-ingredients [data-a="component"]').first().click();
         await p.locator('[data-a="cookback"]').click();
         assert.ok(await p.locator('[data-change="cookstep"]').first().isChecked());
         assert.ok(await p.locator('.cooking-ingredients [data-change="cookingredient"]').first().isChecked());
-        assert.equal(await p.locator('.cooking-directions').evaluate(el => el.scrollTop), right);
+        assert.ok(Math.abs(await reading.evaluate(el => el.scrollTop) - readerPosition) <= 1, 'Returning from a component restores the recipe page');
         await p.locator('[data-a="close"]').click();
         assert.equal(await p.evaluate(() => localStorage.getItem('in-the-bank:v1')), null);
         assert.equal(await p.evaluate(() => localStorage.getItem('in-the-bank:private:v1')), null);
@@ -315,6 +333,10 @@ async function downloadJSON(page, action) {
         assert.ok(await p.locator('.cooking-ingredients').isHidden());
         await p.locator('[data-a="cooklayout"]').click();
         assert.ok(await p.locator('.cooking-ingredients').isVisible());
+        await reading.evaluate(el => {
+          const layout = el.querySelector('.cooking-layout');
+          el.scrollTop += layout.getBoundingClientRect().top - el.getBoundingClientRect().top - 16;
+        });
         await p.screenshot({ path: path.join(output, `${name}-design-cook.png`) });
         await p.setViewportSize({ width: 320, height: 844 });
         assert.ok(await p.locator('.cooking-ingredients').isHidden());

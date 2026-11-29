@@ -6,9 +6,9 @@ Today opens by default and resets its selected day/week to the current program d
 
 ## Cook mode
 
-The Cook dock destination has Recipes and Weekly Cookup sections. Cooking instructions open in a rounded dialog. Ingredient and instruction panels scroll independently on regular phone widths; at 360px and below, ingredients become an expandable drawer. The explicit drawer toggle is also available on larger screens for increased text or reading space. The dialog itself scrolls when needed.
+The Cook dock destination has Recipes and Weekly Cookup sections. Cooking instructions open in a rounded dialog. The recipe title, yield/copy controls and variation selector scroll away with the recipe page. Only a compact back/close bar stays available. Instructions use the main recipe scroll; the ingredient rail stays beside the current instructions and may scroll independently. At 360px and below, ingredients become an expandable drawer. The explicit drawer toggle is also available on larger screens for increased text or reading space. This November 29 user correction supersedes the guide’s fixed metadata and short reading panes.
 
-Users may check off ingredients and steps. These checklist flags and pane positions persist separately in `in-the-bank:ui:v1`, keyed by recipe, variation and cooking yield. A different yield/variation has its own checklist. Opening a component saves the parent view; the back action restores it. Closing/reopening preserves checks. These are preparation aids, not inventory reservations or consumption records. Original quantities, ordered directions, authors, source links and adaptation notes stay intact in display and clipboard exports.
+Users may check off ingredients and steps. These checklist flags, recipe reading position and ingredient-rail position persist separately in `in-the-bank:ui:v1`, keyed by recipe, variation and cooking yield. A different yield/variation has its own checklist. Opening a component saves the parent view; the back action restores it. Closing/reopening preserves checks. These are preparation aids, not inventory reservations or consumption records. Original quantities, ordered directions, authors, source links and adaptation notes stay intact in display and clipboard exports.
 
 ## Banking and artwork
 

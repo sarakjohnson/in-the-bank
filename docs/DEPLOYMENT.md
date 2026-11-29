@@ -14,7 +14,7 @@ The workflow uses the official configure/upload/deploy actions described in [Git
 
 ## Offline caches and updates
 
-All asset and manifest URLs are relative. A worker is scoped to the application path, and each cache name includes that full scope. It caches only public HTML/CSS/JS/icons/manifest; journals remain in local storage, not the worker cache. An active worker serves its coherent cached shell until a waiting update is accepted with **Reload update**, or all old clients close. Bump `v0.1.2` in `sw.js` with each public-shell change. A changed cache version precaches the complete new shell before activation; a failed install leaves the old worker active.
+All asset and manifest URLs are relative. A worker is scoped to the application path, and each cache name includes that full scope. It caches only public HTML/CSS/JS/icons/manifest; journals remain in local storage, not the worker cache. An active worker serves its coherent cached shell until a waiting update is accepted with **Reload update**, or all old clients close. Bump `v0.1.3` in `sw.js` with each public-shell change. A changed cache version precaches the complete new shell before activation; a failed install leaves the old worker active.
 
 Newer versions delete only caches with the same scoped prefix. The baseline's older unscoped `in-the-bank-v1.0.0` cache is intentionally left alone because other project paths may have used it. On the very first upgrade from the supplied v0.1, the old UI cannot display the new update prompt: close all tabs and Home Screen instances once, then reopen. Do not clear all site data to update, because that also deletes local entries.
 

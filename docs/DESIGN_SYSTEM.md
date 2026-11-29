@@ -27,7 +27,7 @@ The logo and install icon use the guide's four pastel tiles. Keep line icons vis
 
 Today prioritizes dinner, tomorrow's actual planned lunch, Cookup, groceries and reflection. Its periwinkle meal card, sea-glass prep shortcut, white grocery shortcut and blush check-in card use real planner state. The floating dock is Today / Plan / Cook / Shop / Bank. Recipes and Weekly Cookup share the Cook destination. Plan retains date navigation, meal exceptions, portions and neutral calendar cards. Shared grocery lists remain compact and white.
 
-Cook mode uses the guide's independent ingredient/instruction panes, approximately 38/62 on phones and 35/65 on wider screens. A narrow-screen ingredient drawer and an explicit drawer option provide an alternative when more reading space is useful. Component recipes can be opened and returned from without dropping the parent checklist or pane positions. Checkmarks are a device-local cooking aid, not stock consumption.
+Following the user's November 29 correction, Cook mode lets its title and controls scroll away. The reading area can use the remaining screen below a compact back/close bar. Instructions scroll with the recipe page, alongside a sticky ingredient rail, approximately 38/62 on phones and 35/65 on wider screens. A narrow-screen ingredient drawer and an explicit drawer option provide an alternative when more reading space is useful. Component recipes can be opened and returned from without dropping the parent checklist or pane positions. Checkmarks are a device-local cooking aid, not stock consumption.
 
 ## Painting mosaic
 

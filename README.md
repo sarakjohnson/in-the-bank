@@ -1,6 +1,6 @@
 # In the Bank
 
-A phone-first pescatarian meal-planning and wellness PWA. This v0.1.2 baseline continues the supplied v0.1 application: the adopted pastel botanical design, 40 recipes/components and the November 29–December 24, 2026 plan. The production app uses vanilla HTML/CSS/JavaScript with no runtime dependencies, trackers or network calls for app data.
+A phone-first pescatarian meal-planning and wellness PWA. This v0.1.3 baseline continues the supplied v0.1 application: the adopted pastel botanical design, 40 recipes/components and the November 29–December 24, 2026 plan. The production app uses vanilla HTML/CSS/JavaScript with no runtime dependencies, trackers or network calls for app data.
 
 ## Run and validate
 
@@ -29,7 +29,7 @@ On Linux CI, use `npx playwright install --with-deps chromium webkit`. Browser t
 - `data.js`: seed recipes, source attribution and four display weeks (8/7/7/4 days).
 - `engine.js`: pure recipe graph expansion, servings/leftovers, compatible-unit aggregation, King Soopers batching, progress/date helpers and household validation/export projection.
 - `app.js`: existing DOM views/actions, separate local stores, clipboard/export/import, save/offline/update status.
-- `style.css`: the adopted design kit’s palette, locally bundled Plus Jakarta Sans, floating dock, cooking panes/drawer and accessible mobile controls.
+- `style.css`: the adopted design kit’s palette, locally bundled Plus Jakarta Sans, floating dock, scrolling recipe page/ingredient drawer and accessible mobile controls.
 - `artworks.js` and `assets/artworks/`: seven verified public-domain paintings for the date-by-date mosaic, with credits, rights metadata and at least two palette matches each.
 - `sw.js`: public-shell offline cache isolated to the installation path; user-accepted updates.
 - `scripts/`: an explicit public-file build and preview server. `dist/` is generated and ignored.
@@ -53,7 +53,7 @@ The manifest has relative start/scope URLs, standalone display and 192/512px ico
 
 ## Adopted design and painting mosaic
 
-The app follows `design/` and [the design system](docs/DESIGN_SYSTEM.md): Today / Plan / Cook / Shop / Bank navigation, pastel cards, a local font and a painting mosaic. Cook mode keeps ingredient and instruction panes independent and supports an ingredient drawer, component return and device-local checklists. These checkmarks do not consume inventory. Recipes and Weekly Cookup live under Cook.
+The app follows `design/` and [the design system](docs/DESIGN_SYSTEM.md): Today / Plan / Cook / Shop / Bank navigation, pastel cards, a local font and a painting mosaic. Cook mode scrolls its title and controls away, leaving a large reading area beside an independently scrollable ingredient rail and supports an ingredient drawer, component return and device-local checklists. These checkmarks do not consume inventory. Recipes and Weekly Cookup live under Cook.
 
 Painting choice and cooking checklists/positions use `in-the-bank:ui:v1`, separate from shared household and private wellness exports. Each completed date reveals its own tile; changing paintings preserves progress. The seven original-color paintings are cached for offline use. Read [artwork provenance and selection](docs/ARTWORK.md) and run `npm run test:artwork` to verify actual pixels against the two-color criterion. The full reference kit remains outside the public build, except its reviewed font/token/icon assets; `private-reference/` was not copied or published.
 

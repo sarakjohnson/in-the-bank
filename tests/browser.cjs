@@ -1,0 +1,303 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const { chromium, webkit } = require('playwright');
+const { build } = require('../scripts/build.cjs');
+const { createServer } = require('../scripts/serve.cjs');
+const { household } = require('./helpers.cjs');
+const STORE = 'in-the-bank:v1', PRIVATE = 'in-the-bank:private:v1';
+const output = path.resolve(__dirname, '../test-results');
+let version = false, breakPrecache = false;
+const server = createServer(build(), (file, bytes) => {
+  if (breakPrecache && file === 'icon-512.png') throw Error('Synthetic asset failure');
+  return file === 'sw.js' && version ? Buffer.from(bytes.toString().replace('v0.1.1', 'v0.1.1-test-update')) : bytes;
+});
+
+async function check(name, fn) { await fn(); console.log(`PASS ${name}`); }
+async function assertLayout(page) {
+  const result = await page.evaluate(() => ({ width: innerWidth, content: document.documentElement.scrollWidth }));
+  assert.ok(result.content <= result.width + 1, `horizontal overflow: ${JSON.stringify(result)}`);
+}
+const nav = (page, tab) => page.locator(`[data-a="nav"][data-v="${tab}"]`).click();
+async function ready(page, url) {
+  await page.goto(url);
+  await page.locator('#nav button').first().waitFor();
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+}
+async function downloadJSON(page, action) {
+  const pending = page.waitForEvent('download');
+  await page.locator(`[data-a="${action}"]`).click();
+  const downloaded = await pending;
+  return JSON.parse(await fs.readFile(await downloaded.path(), 'utf8'));
+}
+
+(async () => {
+  await fs.mkdir(output, { recursive: true });
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const app = `${base}/in-the-bank/`;
+  for (const [name, browserType] of [['chromium', chromium], ['webkit', webkit]]) {
+    const browser = await browserType.launch(name === 'chromium' ? { channel: 'chromium' } : {});
+    try {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, timezoneId: 'America/Denver' });
+      if (name === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      const page = await context.newPage();
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.clock.install({ time: new Date('2026-11-29T12:00:00-07:00') });
+      await ready(page, app);
+      await check(`${name}: all weeks/tabs at 320, 375, 390, 430 and 768px`, async () => {
+        for (const width of [320, 375, 390, 430, 768]) {
+          await page.setViewportSize({ width, height: 844 });
+          for (let w = 0; w < 4; w++) {
+            for (const tab of ['plan', 'library', 'shop', 'prep', 'progress']) {
+              await nav(page, tab);
+              await assertLayout(page);
+            }
+            await nav(page, 'plan');
+            if (w < 3) await page.getByRole('button', { name: 'Next week', exact: true }).click();
+          }
+          for (let w = 0; w < 3; w++) await page.getByRole('button', { name: 'Previous week', exact: true }).click();
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.screenshot({ path: path.join(output, `${name}-plan.png`), fullPage: true });
+      });
+      await check(`${name}: date controls and primary inputs meet phone sizing`, async () => {
+        await page.setViewportSize({ width: 320, height: 844 });
+        await page.getByRole('button', { name: 'Next week', exact: true }).click();
+        const bounds = await page.locator('.day, .iconbtn, #nav button').evaluateAll(els => els.map(el => ({ w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height })));
+        assert.ok(bounds.every(r => r.w >= 44 && r.h >= 44), JSON.stringify(bounds));
+        await page.getByRole('button', { name: 'Previous week', exact: true }).click();
+        await nav(page, 'progress');
+        assert.ok((await page.locator('.bankday').evaluateAll(els => els.map(el => el.getBoundingClientRect().width))).every(w => w >= 44));
+        await page.setViewportSize({ width: 390, height: 844 });
+      });
+      await check(`${name}: banking and private check-ins persist; household export excludes them`, async () => {
+        await nav(page, 'plan');
+        await page.locator('[data-a="bank"][data-i="0"]').click();
+        await nav(page, 'progress');
+        await page.locator('[data-k="Energy"]').selectOption('4');
+        await page.locator('#notes').fill('Synthetic regression entry only');
+        await page.reload();
+        await nav(page, 'progress');
+        assert.equal(await page.locator('[data-k="Energy"]').inputValue(), '4');
+        assert.equal(await page.locator('#notes').inputValue(), 'Synthetic regression entry only');
+        assert.ok(await page.locator('.bankday').first().evaluate(el => el.classList.contains('banked')));
+        assert.ok(await page.locator('.bankday').nth(1).isDisabled());
+        await page.getByRole('button', { name: 'Settings', exact: true }).click();
+        const shared = await downloadJSON(page, 'export');
+        assert.ok(!JSON.stringify(shared).includes('Synthetic regression'));
+        assert.ok(!('bank' in shared) && !('journal' in shared) && !('experiments' in shared));
+        const privateBackup = await downloadJSON(page, 'privateexport');
+        assert.equal(privateBackup.journal['2026-11-29'].Energy, '4');
+        assert.equal(privateBackup.bank['2026-11-29'], true);
+        await page.getByRole('button', { name: 'Close', exact: true }).click();
+      });
+      await check(`${name}: invalid settings apply atomically; valid quantities and swaps persist`, async () => {
+        await page.getByRole('button', { name: 'Settings', exact: true }).click();
+        await page.locator('#s-dinner').fill('4');
+        await page.locator('#s-lunch').fill('99');
+        await page.locator('[data-a="savesettings"]').click();
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('in-the-bank:v1')).dinner), 2);
+        await page.locator('#s-lunch').fill('2');
+        await page.locator('[data-a="savesettings"]').click();
+        await nav(page, 'plan');
+        assert.match(await page.locator('#app').innerText(), /6 portions/);
+        await page.locator('[data-a="swap"][data-type="dinner"]').click();
+        await page.locator('#swapChoice').selectOption('d2');
+        await page.locator('[data-a="saveswap"]').click();
+        await page.locator('[data-a="day"][data-i="1"]').first().click();
+        assert.match(await page.locator('#app').innerText(), /Backup edamame rice bowl/);
+        await page.reload();
+        const shared = await page.evaluate(() => JSON.parse(localStorage.getItem('in-the-bank:v1')));
+        assert.equal(shared.dinner, 4);
+        assert.equal(shared.lunch, 2);
+        assert.equal(shared.meals['2026-11-29'].dinner, 'd2');
+      });
+      await check(`${name}: invalid/private-field imports preserve current household and journal`, async () => {
+        await page.getByRole('button', { name: 'Settings', exact: true }).click();
+        const before = await page.evaluate(() => localStorage.getItem('in-the-bank:v1'));
+        for (const data of [{ ...household(), prep: { 0: null } }, { ...household(), journal: { synthetic: 'PRIVATE' } }]) {
+          await page.locator('#import').setInputFiles({ name: 'synthetic.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) });
+          await page.waitForFunction(() => document.getElementById('toast').textContent.startsWith('Import failed:'));
+          assert.equal(await page.evaluate(() => localStorage.getItem('in-the-bank:v1')), before);
+        }
+        await page.getByRole('button', { name: 'Close', exact: true }).click();
+      });
+      await check(`${name}: recipes, nested components and variation selection fit cooking dialog`, async () => {
+        await nav(page, 'library');
+        await page.locator('[data-a="recipe"][data-id="cakes"]').click();
+        await assertLayout(page);
+        await page.locator('[data-a="component"]').first().click();
+        assert.match(await page.locator('#modal').innerText(), /Diner-style crispy potatoes/);
+        await page.getByRole('button', { name: 'Close', exact: true }).click();
+        await nav(page, 'plan');
+        await page.locator('[data-a="day"][data-i="3"]').first().click();
+        await page.locator('.meal [data-a="recipe"][data-type="dinner"]').click();
+        await page.locator('#variation').selectOption('White fish');
+        assert.match(await page.locator('#modal').innerText(), /cod/);
+        if (name === 'chromium') {
+          await page.locator('[data-a="copyrecipe"]').click();
+          const recipe = await page.evaluate(() => navigator.clipboard.readText());
+          assert.match(recipe, /Melissa Joulwan/);
+          assert.match(recipe, /https:\/\/meljoulwan.com/);
+          assert.match(recipe, /cod/);
+        }
+        await page.screenshot({ path: path.join(output, `${name}-recipe.png`), fullPage: true });
+        await page.getByRole('button', { name: 'Close', exact: true }).click();
+      });
+      await check(`${name}: pantry, manual entries and purchased state persist without splitting batches`, async () => {
+        await nav(page, 'shop');
+        await page.locator('#manualForm input').fill('3 synthetic test lemons');
+        await page.locator('#manualForm button').click();
+        assert.match(await page.locator('#app').innerText(), /3 synthetic test lemons/);
+        const checkbox = page.locator('[data-change="purchase"]').first();
+        const purchaseKey = await checkbox.getAttribute('data-k');
+        await checkbox.check();
+        await page.locator('[data-a="pantry"]').click();
+        await page.locator('#pantryForm input').fill('berries');
+        await page.locator('#pantryForm button').click();
+        await page.getByRole('button', { name: 'Close', exact: true }).click();
+        const batches = await page.locator('.batch').allTextContents();
+        assert.ok(batches.every(b => b.length <= 1000));
+        assert.ok(!batches.join('\n').includes(' berries'));
+        if (name === 'chromium') {
+          await page.locator('[data-a="copybatch"]').first().click();
+          assert.equal(await page.evaluate(() => navigator.clipboard.readText()), batches[0]);
+        }
+        await page.reload();
+        await nav(page, 'shop');
+        assert.ok(await page.locator('[data-change="purchase"]').evaluateAll((els, k) => els.some(el => el.dataset.k === k && el.checked), purchaseKey));
+        assert.match(await page.locator('#app').innerText(), /3 synthetic test lemons/);
+        const lentils = page.locator('[data-change="purchase"][data-k^="dry lentils|"]');
+        const oldQuantityKey = await lentils.getAttribute('data-k');
+        await lentils.check();
+        await page.getByRole('button', { name: 'Settings', exact: true }).click();
+        await page.locator('#s-dinner').fill('5');
+        await page.locator('[data-a="savesettings"]').click();
+        assert.notEqual(await lentils.getAttribute('data-k'), oldQuantityKey);
+        assert.equal(await lentils.isChecked(), false);
+        await page.screenshot({ path: path.join(output, `${name}-shop.png`), fullPage: true });
+      });
+      await check(`${name}: Cookup completion persists`, async () => {
+        await nav(page, 'prep');
+        await page.locator('[data-change="prep"]').first().check();
+        await page.reload();
+        await nav(page, 'prep');
+        assert.ok(await page.locator('[data-change="prep"]').first().isChecked());
+      });
+      await check(`${name}: valid household replacement preserves private entries`, async () => {
+        await page.getByRole('button', { name: 'Settings', exact: true }).click();
+        const shared = await downloadJSON(page, 'export');
+        shared.manual[0].push('synthetic import item');
+        page.once('dialog', dialog => dialog.accept());
+        await page.locator('#import').setInputFiles({ name: 'synthetic-valid.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(shared)) });
+        await page.waitForFunction(() => document.getElementById('toast').textContent === 'Household imported');
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('in-the-bank:private:v1')).journal['2026-11-29'].Energy), '4');
+        assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('in-the-bank:v1')).manual[0].includes('synthetic import item')));
+      });
+      await check(`${name}: scoped service worker caches shell only and reloads offline`, async () => {
+        const info = await page.evaluate(async () => {
+          const r = await navigator.serviceWorker.ready;
+          const cache = await caches.open((await caches.keys()).find(k => k.includes(r.scope)));
+          return { scope: r.scope, assets: (await cache.keys()).map(r => new URL(r.url).pathname) };
+        });
+        assert.equal(info.scope, app);
+        assert.equal(info.assets.length, 9);
+        assert.ok(info.assets.every(x => x.startsWith('/in-the-bank/')));
+        assert.ok(!info.assets.some(x => /private|journal|requirements/i.test(x)));
+        // A real server outage exercises cache navigation without WebKit's
+        // network-emulation reload error, and cannot accidentally hit the network.
+        const port = server.address().port;
+        await new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
+        try {
+          await page.reload();
+          await page.locator('#nav button').first().waitFor();
+          await page.waitForFunction(() => document.getElementById('app-status').textContent.includes('Offline'));
+          for (const tab of ['plan', 'library', 'shop', 'prep', 'progress']) { await nav(page, tab); await assertLayout(page); }
+        } finally {
+          await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve); });
+        }
+        await page.reload();
+      });
+      if (name === 'chromium') {
+        await check('chromium: waiting update requires reload and cleans only this scope', async () => {
+          await page.evaluate(async () => { await caches.open('unrelated-app-cache'); await caches.open('in-the-bank:http://other-scope/:v-old'); });
+          version = true;
+          await page.evaluate(async () => { const r = await navigator.serviceWorker.ready; await r.update(); });
+          await page.locator('[data-a="swupdate"]').waitFor();
+          const reloaded = page.waitForEvent('load');
+          await page.locator('[data-a="swupdate"]').click();
+          await reloaded;
+          await page.waitForFunction(async () => (await caches.keys()).some(k => k.endsWith('test-update')) && !(await caches.keys()).some(k => k.endsWith(':v0.1.1')));
+          const cachesAfter = await page.evaluate(() => caches.keys());
+          assert.ok(cachesAfter.includes('unrelated-app-cache'));
+          assert.ok(cachesAfter.includes('in-the-bank:http://other-scope/:v-old'));
+          assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('in-the-bank:private:v1')).journal['2026-11-29'].Energy), '4');
+          version = false;
+        });
+        await check('chromium: regular profile reports no installability errors at root and project path', async () => {
+          const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'bank-installability-'));
+          const regular = await chromium.launchPersistentContext(profile, { channel: 'chromium' });
+          try {
+            const rootPage = regular.pages()[0];
+            const session = await regular.newCDPSession(rootPage);
+            for (const url of [app, base + '/']) {
+              await ready(rootPage, url);
+              const result = await session.send('Page.getInstallabilityErrors');
+              assert.deepEqual(result.installabilityErrors, []);
+            }
+          } finally { await regular.close(); await fs.rm(profile, { recursive: true, force: true }); }
+        });
+      }
+      assert.deepEqual(errors, [], `${name} uncaught errors`);
+      await context.close();
+
+      await check(`${name}: failed shared save is visible; private save still succeeds`, async () => {
+        const c = await browser.newContext();
+        await c.addInitScript(() => {
+          const original = Storage.prototype.setItem;
+          Storage.prototype.setItem = function(k, v) { if (k === 'in-the-bank:v1') throw new DOMException('synthetic quota', 'QuotaExceededError'); return original.call(this, k, v); };
+        });
+        const p = await c.newPage();
+        await p.clock.install({ time: new Date('2026-11-29T12:00:00-07:00') });
+        await p.goto(app);
+        await p.locator('[data-a="bank"][data-i="0"]').click();
+        assert.match(await p.locator('#app-status').innerText(), /Could not save household/);
+        assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('in-the-bank:private:v1')).bank['2026-11-29']), true);
+        await c.close();
+      });
+      await check(`${name}: corrupt household is preserved and worker registration failure is visible`, async () => {
+        const c = await browser.newContext();
+        await c.addInitScript(() => {
+          localStorage.setItem('in-the-bank:v1', '{invalid synthetic');
+          navigator.serviceWorker.register = () => Promise.reject(new Error('synthetic registration failure'));
+        });
+        const p = await c.newPage();
+        await p.clock.install({ time: new Date('2026-11-29T12:00:00-07:00') });
+        await p.goto(app);
+        await p.locator('[data-a="bank"][data-i="0"]').click();
+        assert.match(await p.locator('#app-status').innerText(), /could not be loaded/);
+        assert.match(await p.locator('#app-status').innerText(), /Offline support could not start/);
+        assert.equal(await p.evaluate(() => localStorage.getItem('in-the-bank:v1')), '{invalid synthetic');
+        await c.close();
+      });
+      await check(`${name}: failed worker precache is visible without an uncaught error`, async () => {
+        const c = await browser.newContext();
+        const p = await c.newPage();
+        const errors = [];
+        p.on('pageerror', e => errors.push(e.message));
+        breakPrecache = true;
+        try {
+          await p.goto(app);
+          await p.waitForFunction(() => document.getElementById('app-status').textContent.includes('could not finish updating'));
+          assert.deepEqual(errors, []);
+        } finally { breakPrecache = false; await c.close(); }
+      });
+    } finally { await browser.close(); }
+  }
+  console.log('Browser validation complete. Synthetic-only screenshots are in test-results/.');
+})().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => server.close());

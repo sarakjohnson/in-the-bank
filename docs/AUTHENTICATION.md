@@ -16,6 +16,22 @@ The user chose a public sign-in page with all account records protected. GitHub 
 
 `20261130010726_harden_automatic_rls_function.sql`, generated with the official Supabase CLI, was also applied (UTC filename; November 29 locally). It revokes client execution of the Dashboard-created automatic-RLS event function while retaining administrator operation. A live query verified anonymous/client denial and RLS on all five app tables. Advisor review showed no security errors and no performance errors/warnings. Authenticated-callable security-definer warnings for the four intentional checked APIs were reviewed; leaked-password protection remains disabled in project settings. No paid plan or Auth protection setting was changed.
 
+`20261130012748_completion_driven_plan.sql` was applied to the hosted project on November 30, 2026, with explicit user authorization. It extends the existing snapshot check to accept both unchanged v1 records and v2 records with a strictly validated shared `completed` map. It changes no memberships, policies, table grants or private data and does not rewrite existing rows. All four live checks in `supabase/tests/completion-driven-plan.sql` passed: both members' completion access, outsider denial, private isolation, revision guards and malformed completion. Its synthetic identities and records were rolled back; this does not claim real two-device acceptance.
+
+`20261130014202_shopping_status.sql` was applied immediately after the completion migration on November 30, 2026. It accepts unchanged v1/v2 snapshots and strict v3 snapshots containing per-week shopping status and a shared grocery signature. It changes no memberships, grants, RLS policies or private schema. All four live checks in `supabase/tests/shopping-status.sql` passed: compatible versions, malformed/unknown fields, owner/member updates, outsider denial and private context isolation in a rollback transaction. The migrations fix the server's v1-only validator that rejected current shared writes with check-constraint error `23514`. Existing device queues remain available for normal retry or Settings → Sync now; do not clear them to resolve this error.
+
+### Hosted migration history
+
+The original local filenames are preserved. MCP assigned these versions when the reviewed SQL was applied:
+
+| Local migration | Hosted version / name |
+| --- | --- |
+| `20261130033342_household_recipe_content.sql` | `20261130033533` / `household_recipe_content` |
+| `20261130012748_completion_driven_plan.sql` | `20261130142011` / `completion_driven_plan` |
+| `20261130014202_shopping_status.sql` | `20261130142020` / `shopping_status` |
+
+The initial household/auth and automatic-RLS hardening SQL were previously applied outside this tracked history. Do not run a blanket CLI migration push or replay the baseline against this project. Reconcile verified schema definitions and history with the database owner before adopting bulk CLI deployment; marking a migration applied is not a substitute for executing it. See [CONTRIBUTING.md](../CONTRIBUTING.md) for the required workflow on future functionality changes.
+
 ## Local configuration and deployment
 
 Install packages with `npm ci --ignore-scripts`. Copy `.env.example` to ignored `.env.local`, then set the project's HTTPS URL and **publishable** `sb_publishable_…` key. The configured working copy already has this ignored file. Never put a database password, `sb_secret_…`, service-role key or personal access token there for the browser build. `scripts/config.cjs` rejects privileged keys and inappropriate project URLs.
@@ -26,13 +42,20 @@ No push or Pages publication has been performed by this task. Deployment still r
 
 ## Data boundaries
 
+Cooking revisions are stored separately in `itb_recipe_content`, keyed by household and recipe ID. The `household_recipe_content` migration was applied to the hosted project for the November 29 recipe review. Its strict content whitelist allows instructions, time, notes, explicit step references and measured on-hand ingredients; it cannot change purchased ingredients, component yields, source metadata, household plans or wellness records. Members can read only their current household's revisions. Anonymous access and client writes are denied; reviewed revisions are written administratively with an advancing revision. The 15 reviewed payloads are maintained in `recipes/week-1-content.json`, outside the public build allowlist.
+
+The updated client reads these revisions after authorized bootstrap and before loading the application. Reload to receive newly published recipe content. Validated copies are stored in an account-and-household-scoped device key for offline use under an unexpired session. Authorization failures never use cached permission; malformed content is rejected before replacing recipes. A corrupt previous cache is retained in a recovery copy before a valid server refresh. Pantry measurements appear in both cooking layouts and copied recipes but are excluded from purchased-ingredient expansion. The household snapshot/export remains its existing explicit whitelist; database recipe revisions are separate and are not included in that JSON export.
+
+The recipe database change was separate from the completion/shopping migrations, which were subsequently applied as recorded above. Neither operation publishes a new Pages shell. `supabase/tests/recipe-content.sql` exercises synthetic owner/member/outsider and revoked-member reads, anonymous/client-write denial, payload validation and revision guards in a rollback transaction.
+
 | Table | Access |
 | --- | --- |
 | `itb_households` | Authenticated user can read their current household. |
 | `itb_memberships` | User can read their own membership; membership writes require checked functions. |
-| `itb_household_state` | Current members read/update only their household's shared plan, portions, variations, pantry, groceries, prep and ratings. |
+| `itb_household_state` | Current members read/update only their household's shared plan, meal-day completion, portions, variations, pantry, groceries, weekly shopping status, prep and ratings. |
 | `itb_wellness_state` | User reads/updates only their own progress, journal and experiment selections. Household membership never grants wellness access. |
 | `itb_household_invites` | No direct client access. Owner can create a hashed, one-use invitation, expiring in seven days; authenticated recipient can redeem the code. |
+| `itb_recipe_content` | Current household members can read reviewed cooking revisions; anonymous users, other households and revoked members cannot. Clients cannot insert, update or delete recipes. |
 
 Anonymous users have no application table privileges and cannot bootstrap accounts. Security-definer functions use an empty search path and derive identity from `auth.uid()`. A new confirmed account bootstraps its own household with public seed defaults and blank private data. Signup never grants access to another household. Joining requires an invitation code and explicit user confirmation; private data stays with the user's account. An owner with other members cannot switch households. Invitation codes confer household access: share them deliberately and never commit them.
 

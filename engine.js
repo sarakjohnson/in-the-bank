@@ -3,6 +3,7 @@
   'use strict';
   const START = '2026-11-29', DAYS = 26, OFFSETS = [0, 8, 15, 22];
   const HOUSEHOLD_FIELDS = ['version', 'meals', 'variations', 'pantry', 'purchased', 'prep', 'dinner', 'lunch', 'breakfast', 'manual', 'ratings'];
+  const householdFields = version => [...HOUSEHOLD_FIELDS, ...(version >= 2 ? ['completed'] : []), ...(version >= 3 ? ['shopping'] : [])];
   const record = x => x !== null && typeof x === 'object' && !Array.isArray(x);
   const own = (o, k) => Object.hasOwn(o, k);
   const text = (x, max) => typeof x === 'string' && x.length > 0 && x.length <= max && !/[\r\n]/.test(x);
@@ -16,6 +17,17 @@
   const todayIndex = date => Math.round((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(2026, 10, 29)) / 86400000);
   const whichWeek = i => i >= 22 ? 3 : i >= 15 ? 2 : i >= 8 ? 1 : 0;
   const bankCount = bank => [...dates].filter(d => bank?.[d] === true).length;
+  // Date keys are stable legacy identifiers for plan slots, not deadlines.
+  function planProgress(completed = {}) {
+    const next = [...dates].findIndex(d => completed[d] !== true);
+    return { index: next < 0 ? DAYS - 1 : next, complete: next < 0, completed: bankCount(completed) };
+  }
+  function togglePlanDay(state, i) {
+    if (!Number.isInteger(i) || i < 0 || i >= DAYS) throw Error('Invalid plan day');
+    const completed = state.completed || {}, progress = planProgress(completed);
+    if (completed[key(i)] !== true && (progress.complete || i !== progress.index)) throw Error('Complete the current plan day first');
+    return { ...state, version: Math.max(2, state.version), completed: { ...completed, [key(i)]: completed[key(i)] !== true } };
+  }
 
   function chunks(lines, max = 1000) {
     if (!Number.isInteger(max) || max < 1) throw Error('Invalid export limit');
@@ -83,6 +95,15 @@
       const reserve = i < DAYS - 1 && getRecipe(meal(state, i, 'dinner')).kind !== 'takeout' && meal(state, i + 1, 'lunch') === 'leftover';
       return state.dinner + (reserve ? state.lunch : 0);
     }
+    // Cookbook recipes have no plan date; use household defaults. Component
+    // batches retain their own yield unless a parent supplies a scaled demand.
+    function recipeServings(state, id) {
+      const r = getRecipe(id);
+      if (r.kind === 'dinner') return state.dinner + state.lunch;
+      if (r.kind === 'breakfast') return state.breakfast;
+      if (r.kind === 'lunch') return Math.max(1, state.lunch);
+      return r.servings;
+    }
     function expand(id, quantity, variation = '', path = []) {
       const r = getRecipe(id);
       if (path.includes(id)) throw Error(`Circular recipe: ${[...path, id].join(' → ')}`);
@@ -106,9 +127,28 @@
       }
       return consolidate(ingredients);
     }
+    function shoppingSignature(state, week) {
+      const pantry = new Set(state.pantry.map(name => name.toLowerCase()));
+      return JSON.stringify([aggregate(state, week).filter(row => !pantry.has(row[2].toLowerCase())), state.manual[week] || []]);
+    }
+    function shoppingStatus(state, week) {
+      const saved = state.shopping?.[week];
+      const changed = !!saved && saved.signature !== shoppingSignature(state, week);
+      return { status: saved && !changed ? saved.status : 'needed', changed: changed && saved.status !== 'needed' };
+    }
+    function setShoppingStatus(state, week, status) {
+      if (!Number.isInteger(week) || week < 0 || week > 3 || !['needed', 'ordered', 'done'].includes(status)) throw Error('Invalid shopping status');
+      const signature = shoppingSignature(state, week);
+      if (!text(signature, 100000)) throw Error('The shopping list is too large to save its status');
+      return { ...state, version: 3, completed: state.completed || {}, shopping: { ...state.shopping, [week]: { status, signature } } };
+    }
     function validImport(s) {
       try {
-        if (!record(s) || Object.keys(s).length !== HOUSEHOLD_FIELDS.length || !HOUSEHOLD_FIELDS.every(k => own(s, k)) || s.version !== 1) return false;
+        if (!record(s) || ![1, 2, 3].includes(s.version)) return false;
+        const fields = householdFields(s.version);
+        if (Object.keys(s).length !== fields.length || !fields.every(k => own(s, k))) return false;
+        if (s.version >= 2 && (!record(s.completed) || !Object.entries(s.completed).every(([d, done]) => dates.has(d) && typeof done === 'boolean'))) return false;
+        if (s.version === 3 && (!record(s.shopping) || !Object.entries(s.shopping).every(([week, entry]) => /^[0-3]$/.test(week) && record(entry) && Object.keys(entry).length === 2 && ['needed', 'ordered', 'done'].includes(entry.status) && text(entry.signature, 100000)))) return false;
         if (!['meals', 'variations', 'purchased', 'prep', 'manual', 'ratings'].every(k => record(s[k]))) return false;
         if (!Array.isArray(s.pantry) || !s.pantry.every(x => text(x, 100))) return false;
         if (!['dinner', 'lunch', 'breakfast'].every(k => Number.isInteger(s[k]) && s[k] >= (k === 'lunch' ? 0 : 1) && s[k] <= 12)) return false;
@@ -144,7 +184,8 @@
       } catch { return false; }
     }
     function householdSnapshot(state) {
-      const output = Object.fromEntries(HOUSEHOLD_FIELDS.map(k => [k, state[k]]));
+      const fields = householdFields(state.version);
+      const output = Object.fromEntries(fields.map(k => [k, state[k]]));
       if (!validImport(output)) throw Error('Household data is invalid; export was stopped');
       return JSON.parse(JSON.stringify(output));
     }
@@ -152,9 +193,10 @@
       const r = getRecipe(id), refs = r.stepIngredients?.[index];
       if (!Number.isInteger(index) || index < 0 || index >= r.steps.length || !Array.isArray(refs)) throw Error(`Missing step ingredients: ${id} step ${index + 1}`);
       const components = new Set((r.components || []).map(([component]) => component));
-      if (refs.some(ref => typeof ref === 'number' ? !Number.isInteger(ref) || ref < 0 || ref >= r.ingredients.length : typeof ref !== 'string' || !components.has(ref))) throw Error(`Invalid step ingredients: ${id} step ${index + 1}`);
+      const pantry = ref => typeof ref === 'string' && /^pantry:(0|[1-9]\d*)$/.test(ref) && Number(ref.slice(7)) < (r.pantryIngredients || []).length;
+      if (refs.some(ref => typeof ref === 'number' ? !Number.isInteger(ref) || ref < 0 || ref >= r.ingredients.length : !pantry(ref) && (typeof ref !== 'string' || !components.has(ref)))) throw Error(`Invalid step ingredients: ${id} step ${index + 1}`);
       if (new Set(refs).size !== refs.length) throw Error(`Duplicate step ingredient: ${id} step ${index + 1}`);
-      return refs.map(ref => typeof ref === 'number' ? `ingredient:${ref}` : `component:${ref}`);
+      return refs.map(ref => typeof ref === 'number' ? `ingredient:${ref}` : pantry(ref) ? ref : `component:${ref}`);
     }
     function validateCatalog() {
       if (all.length !== DAYS || dinners.length !== 4 || !dinners.every((w, i) => w.length === [8, 7, 7, 4][i])) throw Error('Invalid dinner schedule');
@@ -163,6 +205,7 @@
         if (id !== r.id || !text(r.name, 180) || !positive(r.servings) || !Array.isArray(r.steps) || !r.steps.length || !r.steps.every(s => text(s, 2000))) throw Error(`Invalid recipe: ${id}`);
         if (r.source && !/^https:\/\//.test(r.source)) throw Error(`Invalid source: ${id}`);
         if (!Array.isArray(r.ingredients) || !r.ingredients.every(a => Array.isArray(a) && a.length === 3 && positive(a[0]) && text(a[1], 40) && text(a[2], 180))) throw Error(`Invalid ingredients: ${id}`);
+        if (r.pantryIngredients && (!Array.isArray(r.pantryIngredients) || !r.pantryIngredients.every(a => Array.isArray(a) && a.length === 3 && positive(a[0]) && text(a[1], 40) && text(a[2], 180)))) throw Error(`Invalid pantry ingredients: ${id}`);
         if (r.stepIngredients) {
           if (!Array.isArray(r.stepIngredients) || r.stepIngredients.length !== r.steps.length) throw Error(`Invalid step ingredients: ${id}`);
           r.steps.forEach((_, index) => stepReferences(id, index));
@@ -174,9 +217,9 @@
       }
       return true;
     }
-    return { weekDays, defBreakfast, meal, servings, expand, aggregate, validImport, householdSnapshot, validateCatalog, stepReferences };
+    return { weekDays, defBreakfast, meal, servings, recipeServings, expand, aggregate, shoppingSignature, shoppingStatus, setShoppingStatus, validImport, householdSnapshot, validateCatalog, stepReferences };
   }
-  const api = { createEngine, dayDate, key, todayIndex, whichWeek, bankCount, chunks, consolidate, START, DAYS, OFFSETS };
+  const api = { createEngine, dayDate, key, todayIndex, whichWeek, bankCount, planProgress, togglePlanDay, chunks, consolidate, START, DAYS, OFFSETS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BankEngine = api;
 })(globalThis);

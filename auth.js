@@ -66,6 +66,7 @@
    }
    if(!/^[0-9a-f-]{36}$/i.test(data?.household_id)||!['owner','member'].includes(data.role))throw Error('The server returned an invalid household. Your device copy has been kept.');
    const identity={userId:session.user.id,householdId:data.household_id,email:session.user.email,role:data.role};
+   const recipeStatus=await BankRecipes.load({client,storage:localStorage,userId:identity.userId,householdId:identity.householdId,catalog:RECIPES,dinners:DINNERS});
    const tables={household:'itb_household_state',wellness:'itb_wellness_state'};
    const ids={household:['household_id',identity.householdId],wellness:['user_id',identity.userId]};
    const api={
@@ -74,7 +75,7 @@
    };
    store=new BankSync.Store({api,storage:localStorage,userId:identity.userId,householdId:identity.householdId,initial:data,validate:{household:engine.validImport,wellness:BankState.validPrivate}});
    try{localStorage.setItem(identityKey,JSON.stringify({householdId:identity.householdId,role:identity.role}))}catch{store.errors.local='Could not save an offline account copy. Keep this page open and export a backup.';}
-   globalThis.BankCloud={identity,store,keys:store.keys,
+   globalThis.BankCloud={identity,store,keys:store.keys,recipeMessage:recipeStatus.message,
     queue:(kind,value)=>store.queue(kind,value),
     onChange:(status,remote)=>store.setCallbacks(status,remote),
     retry:async()=>{await store.flush();await store.pull()},

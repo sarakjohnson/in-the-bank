@@ -2,6 +2,10 @@
 
 Reviewed November 29, 2026 against the supplied Word requirements and the user's current development request. Baseline commit: `41a2138`. The initial report and plan were presented before implementation changes.
 
+## Completion-driven plan follow-up
+
+The current user request supersedes this review’s fixed-calendar baseline. Today and plan weeks now follow shared meal-day completion, independent of calendar time. The first unfinished day remains current until explicitly completed; preview, undo, all recipes and existing grocery/prep allocations are retained. Personal mosaic/check-ins remain private. The v2 household validator and subsequent v3 shopping migrations were applied and verified on the configured hosted project on November 30, 2026; they do not copy private records or rewrite saved meals. Other environments need the compatible schema before shell publication; see `AUTHENTICATION.md`.
+
 ## Architecture worth retaining
 
 The baseline is a dependency-free static PWA: `data.js` supplies 40 recipes and the 26-day schedule; `app.js` combines calculations, local storage and DOM rendering; `style.css` establishes the botanical mobile design. There is no backend. Shared household and private data already have separate local-storage keys. Relative shell URLs already suit a Pages project path.

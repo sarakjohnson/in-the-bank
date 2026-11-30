@@ -1,0 +1,729 @@
+{
+  "d0": {
+    "version": 1,
+    "mins": 55,
+    "pantryIngredients": [
+      [
+        1.5,
+        "tbsp",
+        "olive oil"
+      ],
+      [
+        3,
+        "each",
+        "garlic cloves"
+      ],
+      [
+        0.375,
+        "tsp",
+        "black pepper"
+      ],
+      [
+        0.75,
+        "tbsp",
+        "lemon juice"
+      ],
+      [
+        1.5,
+        "cup",
+        "water, plus more as needed"
+      ],
+      [
+        0.1875,
+        "tsp",
+        "salt, optional after tasting"
+      ]
+    ],
+    "steps": [
+      "Sort and rinse the lentils. Dice the onion and cut carrots into roughly ¼-inch pieces.",
+      "Heat the measured olive oil in a large pot over medium heat. Add onion and carrots; cook 7–10 minutes, stirring occasionally, until the onion softens. Mince the garlic, add it, and stir for 30 seconds.",
+      "Add the dry lentils, all the broth and the measured water. Bring to a boil, then reduce to low for a gentle simmer. Partly cover and cook until tender, following the lentil packet; whole brown or green lentils often need 20–35 minutes. Add water ½ cup at a time if needed to keep the lentils submerged and prevent sticking.",
+      "Once the lentils are tender, stir in the crushed tomatoes with their juices. Simmer gently, uncovered, for 10 minutes. Add a little water if too thick.",
+      "Stir in the spinach and cook 2–3 minutes until wilted. Add the measured pepper and lemon juice. Taste; use up to the same amount of lemon juice again if wanted. Add the optional measured salt only if needed.",
+      "Divide the finished stew into the selected number of equal portions. Pack any reserved next-day lunches before serving dinner."
+    ],
+    "stepIngredients": [
+      [
+        0,
+        2,
+        3
+      ],
+      [
+        2,
+        3,
+        "pantry:0",
+        "pantry:1"
+      ],
+      [
+        0,
+        4,
+        "pantry:4"
+      ],
+      [
+        0,
+        1,
+        "pantry:4"
+      ],
+      [
+        5,
+        "pantry:2",
+        "pantry:3",
+        "pantry:5"
+      ],
+      [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    ],
+    "notes": "Allow about 45–60 minutes from scratch. Use your purchased lentil variety and cook until tender; split red lentils soften sooner. Add tomatoes after the lentils soften. If using Cookup lentils, use the entire batch cooked from this recipe’s allocated dry lentils; combine with the cooked vegetables and broth, add water only as needed, and continue with tomatoes. Pantry amounts are starting quantities. Refrigerate early portions promptly; freeze portions needed beyond 3–4 days.",
+    "stepVersion": 3
+  },
+  "cakes": {
+    "version": 1,
+    "mins": 45,
+    "pantryIngredients": [
+      [
+        1.5,
+        "tsp",
+        "olive oil, for the baking sheet"
+      ],
+      [
+        0.1875,
+        "tsp",
+        "black pepper"
+      ]
+    ],
+    "steps": [
+      "Heat oven to 400°F. Scrub and pierce the sweet potato; microwave on a plate for 5 minutes, turn, then continue in 1-minute bursts until completely soft. Larger potatoes may take 8–12 minutes. Split, scoop and mash the flesh; let it cool until no longer hot.",
+      "Drain the canned salmon well. Thinly slice green onions and finely zest the listed lemon. Beat the allocated egg; measure a fractional egg from a beaten egg rather than rounding up.",
+      "Mix salmon, cooled sweet potato, egg, all the allocated oats, green onions, lemon zest and measured pepper. Refrigerate 10–15 minutes to firm up. If still loose, mash more thoroughly and chill longer; keep the allocated oat quantity unchanged.",
+      "Coat a baking sheet with the measured olive oil. Divide the mixture equally into two patties per selected serving. Keep patties about ¾ inch thick.",
+      "Bake at 400°F for about 20–25 minutes, carefully turning halfway, until firm and browned and the center reaches 160°F because the mixture contains raw egg. Allow 5 minutes to firm before lifting.",
+      "Prepare the linked crispy-potato and cabbage-salad components at their displayed quantities while the cakes cook. Divide cakes and both sides equally between dinner and reserved lunches."
+    ],
+    "stepIngredients": [
+      [
+        1
+      ],
+      [
+        0,
+        2,
+        4,
+        5
+      ],
+      [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        "pantry:1"
+      ],
+      [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        "pantry:0"
+      ],
+      [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      [
+        "potato",
+        "slaw"
+      ]
+    ],
+    "notes": "Original adaptation using oats and olive oil, not the published directions; binding remains untested. Keep measured portions and use chilling to help binding. The lemon is used for zest; its remaining juice can be kept for another use. The two linked sides are part of this meal. Refrigerate cooked portions promptly and use within 3–4 days, or freeze.",
+    "stepVersion": 3
+  },
+  "potato": {
+    "version": 1,
+    "mins": 30,
+    "pantryIngredients": [
+      [
+        1.125,
+        "tbsp",
+        "olive oil"
+      ],
+      [
+        0.1875,
+        "tsp",
+        "black pepper"
+      ],
+      [
+        0.1875,
+        "tsp",
+        "salt, optional after tasting"
+      ]
+    ],
+    "steps": [
+      "Scrub the potatoes and cut into even ½-inch cubes. Put in a saucepan, cover with cold water by about 1 inch and bring to a boil. Reduce to medium-low and simmer 8–12 minutes, until a knife enters with slight resistance; do not cook until falling apart.",
+      "Drain thoroughly and let steam-dry for 5 minutes. If preparing ahead, cool promptly in a shallow container and refrigerate.",
+      "Heat the measured olive oil in a wide skillet over medium-high heat. Add potatoes in a single layer, using batches if crowded. Cook 10–15 minutes, turning every few minutes, until crisp and browned. Add measured pepper; taste before adding optional salt."
+    ],
+    "stepIngredients": [
+      [
+        0
+      ],
+      [
+        0
+      ],
+      [
+        0,
+        "pantry:0",
+        "pantry:1",
+        "pantry:2"
+      ]
+    ],
+    "notes": "Well Fed-inspired component. The displayed potato quantity is the amount for this meal; prepared potatoes come from that same allocation. Refrigerate early portions promptly and freeze later portions.",
+    "stepVersion": 3
+  },
+  "slaw": {
+    "version": 1,
+    "mins": 5,
+    "pantryIngredients": [
+      [
+        0.75,
+        "tbsp",
+        "olive oil"
+      ],
+      [
+        0.09375,
+        "tsp",
+        "black pepper"
+      ],
+      [
+        0.09375,
+        "tsp",
+        "salt, optional after tasting"
+      ]
+    ],
+    "steps": [
+      "Chop the parsley. Squeeze the listed lemon, keeping juice separate. Toss cabbage and parsley with the measured olive oil and pepper. Add the lemon juice a little at a time, tasting until pleasantly tart; keep any excess juice for another use.",
+      "Taste before adding optional measured salt. Let stand 5–10 minutes to soften slightly, then toss again. For lunches, keep dressing separate until serving if a crisp salad is preferred."
+    ],
+    "stepIngredients": [
+      [
+        0,
+        1,
+        2,
+        "pantry:0",
+        "pantry:1"
+      ],
+      [
+        0,
+        "pantry:2"
+      ]
+    ],
+    "notes": "Uses the lemon already allocated to this side. Fresh lemon size varies, so add its juice gradually.",
+    "stepVersion": 3
+  },
+  "tacos": {
+    "version": 1,
+    "mins": 60,
+    "pantryIngredients": [
+      [
+        1.125,
+        "tbsp",
+        "olive oil"
+      ],
+      [
+        1.5,
+        "each",
+        "garlic cloves"
+      ],
+      [
+        0.75,
+        "tsp",
+        "ground cumin"
+      ],
+      [
+        0.75,
+        "tsp",
+        "chili powder"
+      ]
+    ],
+    "steps": [
+      "Start the allocated dry brown rice first, following its packet’s water, heat and timing instructions. If using Cookup rice, use all the rice cooked from this recipe’s dry-rice allocation and reheat it thoroughly.",
+      "Drain and rinse black beans. Warm in a saucepan over medium-low heat with a splash of water for 5–8 minutes, stirring; keep warm.",
+      "Peel the jicama and cut into thin matchsticks. Chop cilantro and squeeze the limes. Toss jicama and cabbage with cilantro and about half the lime juice; keep the rest for serving.",
+      "Peel and dice the mango, dice the pineapple, and slice the avocado. Keep separate or toss fruit into the slaw just before serving.",
+      "Thaw shrimp if frozen, peel and devein, then pat dry. Toss with measured cumin and chili powder. Heat measured oil in a wide skillet over medium-high heat. Cook shrimp in uncrowded batches about 2–3 minutes per side, until firm and opaque. Mince and add garlic for the last 30 seconds, stirring so it does not burn.",
+      "Divide cooked rice, beans, shrimp, jicama slaw, mango, pineapple and avocado equally among the selected portions. Finish with remaining lime juice. Pack reserved lunches separately."
+    ],
+    "stepIngredients": [
+      [
+        8
+      ],
+      [
+        7
+      ],
+      [
+        1,
+        2,
+        5,
+        9
+      ],
+      [
+        3,
+        4,
+        6
+      ],
+      [
+        0,
+        "pantry:0",
+        "pantry:1",
+        "pantry:2",
+        "pantry:3"
+      ],
+      [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    ],
+    "notes": "Our pescatarian bowl adaptation; no flour tortillas. Allow about 50–60 minutes when starting with ordinary dry brown rice, or about 25 minutes with prepared rice. Do not replace dry rice with the same volume of cooked rice. Refrigerate cooked portions promptly and use within 3–4 days, or freeze suitable components.",
+    "stepVersion": 3
+  },
+  "padthai": {
+    "version": 1,
+    "mins": 60,
+    "pantryIngredients": [
+      [
+        1.5,
+        "tbsp",
+        "olive oil"
+      ]
+    ],
+    "steps": [
+      "Heat oven to 400°F. Carefully halve and seed the spaghetti squash. Place cut-side down on a lined baking sheet and roast 30–45 minutes, until a fork pierces the flesh easily. Cool enough to handle, scrape into strands, and drain off excess moisture. If using Cookup squash, use its allocated prepared portion.",
+      "Meanwhile, drain tofu, wrap in a clean towel and press under a plate for 15–20 minutes. Cut into ¾-inch cubes and pat dry. Heat half the measured oil in a wide skillet over medium-high heat. Sear tofu 8–12 minutes, turning to brown several sides; work in batches if needed, then transfer to a plate.",
+      "Prepare the linked Sunshine-style sauce at its displayed quantity. Cut broccoli into small florets. Heat the remaining oil over medium-high heat and stir-fry broccoli and carrots 4–6 minutes. Add a splash of water and cover for 1–2 minutes if broccoli needs more softening.",
+      "Reduce heat to medium. Add squash strands, tofu and all the prepared sauce. Toss gently for 2–3 minutes until hot. If dry, add water 1 tablespoon at a time.",
+      "Thinly slice green onions and cut the lime into wedges. Divide the finished mixture among the selected portions and finish with green onions and lime. Pack reserved lunches."
+    ],
+    "stepIngredients": [
+      [
+        1
+      ],
+      [
+        0,
+        "pantry:0"
+      ],
+      [
+        2,
+        3,
+        "pantry:0",
+        "sunshine"
+      ],
+      [
+        0,
+        1,
+        "sunshine"
+      ],
+      [
+        4,
+        5
+      ]
+    ],
+    "notes": "Uses tofu and our own sauce adaptation; not the published recipe. Allow about 50–60 minutes from scratch, or about 25–30 minutes with prepared squash and pressed tofu. Refrigerate early portions promptly; freeze later portions.",
+    "stepVersion": 3
+  },
+  "sunshine": {
+    "version": 1,
+    "mins": 5,
+    "pantryIngredients": [
+      [
+        0.75,
+        "each",
+        "small garlic cloves"
+      ]
+    ],
+    "steps": [
+      "Finely grate the ginger, mince garlic and squeeze the listed lime. Whisk sunflower seed butter, ginger, garlic and tamari with about half the lime juice until smooth. Add remaining lime juice gradually to taste.",
+      "Add water 1 tablespoon at a time, whisking until the sauce pours in a thin ribbon. Depending on the seed butter and lime size, a batch may need little or no extra water. Use all the allocated sauce in the parent recipe."
+    ],
+    "stepIngredients": [
+      [
+        0,
+        1,
+        2,
+        3,
+        "pantry:0"
+      ],
+      [
+        0,
+        1,
+        2,
+        3
+      ]
+    ],
+    "notes": "Our lower-saturated-fat adaptation, not the published recipe. Garlic is a measured pantry ingredient. Refrigerate early portions promptly; freeze sauce needed beyond 3–4 days.",
+    "stepVersion": 3
+  },
+  "moroccan": {
+    "version": 1,
+    "mins": 60,
+    "pantryIngredients": [
+      [
+        2.25,
+        "tbsp",
+        "olive oil"
+      ]
+    ],
+    "steps": [
+      "Start the allocated dry brown rice first, following its packet. If using Cookup rice, use the entire batch cooked from this recipe’s dry allocation and reheat thoroughly; do not simply warm dry grains.",
+      "Heat oven to 425°F. Cut cauliflower into bite-sized florets, carrots into ¼-inch slices and red onion into wedges. Prepare the linked Ras el Hanout at its displayed quantity. Toss vegetables with measured olive oil and all that allocated spice blend. Spread across baking sheets without crowding.",
+      "Roast 25–35 minutes, turning halfway, until vegetables have browned edges and are fork-tender.",
+      "Drain and rinse chickpeas. Warm over medium-low heat with a splash of water for 5–8 minutes, stirring occasionally.",
+      "Squeeze the lemon. Whisk tahini with about half the lemon juice, then add water 1 tablespoon at a time until pourable. Add remaining lemon juice gradually to taste. Chop parsley.",
+      "Divide cooked rice, chickpeas and roasted vegetables equally among the selected portions. Spoon over the dressing and finish with parsley. Pack reserved lunches."
+    ],
+    "stepIngredients": [
+      [
+        7
+      ],
+      [
+        1,
+        2,
+        3,
+        "pantry:0",
+        "ras"
+      ],
+      [
+        1,
+        2,
+        3
+      ],
+      [
+        0
+      ],
+      [
+        4,
+        5,
+        6
+      ],
+      [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    ],
+    "notes": "Custom Well Fed-inspired Hot Plate, not a published recipe. Allow 50–60 minutes with ordinary dry brown rice, or 30–40 minutes with prepared rice. Use the linked scaled spice component, not a whole spice jar. Refrigerate early portions promptly; freeze later portions.",
+    "stepVersion": 3
+  },
+  "chili": {
+    "version": 1,
+    "mins": 60,
+    "pantryIngredients": [
+      [
+        1.5,
+        "tbsp",
+        "olive oil"
+      ],
+      [
+        1.5,
+        "tsp",
+        "ground cumin"
+      ],
+      [
+        1.5,
+        "tsp",
+        "chili powder"
+      ],
+      [
+        0.75,
+        "tsp",
+        "smoked paprika"
+      ]
+    ],
+    "steps": [
+      "Sort and rinse lentils. In a separate saucepan, cover generously with water, bring to a boil, then reduce to a gentle simmer and cook until just tender, following the packet. Drain well. If using Cookup lentils, use the entire batch cooked from this recipe’s allocated dry lentils.",
+      "Finely chop onion, mushrooms and bell pepper; crumble the tempeh. Heat the measured olive oil in a large heavy pot over medium-high heat. Cook vegetables and tempeh 10–15 minutes, stirring, until mushroom liquid evaporates and the mixture starts browning. Use batches if the pot is crowded.",
+      "Reduce heat to medium. Stir in tomato paste, cocoa, measured cumin, chili powder and smoked paprika for 30–60 seconds, until fragrant; do not let the cocoa burn.",
+      "Drain and rinse kidney beans. Add both types of tomatoes with their juices, broth, kidney beans and drained cooked lentils. Bring just to a boil, then reduce to low and simmer uncovered for 20 minutes, stirring occasionally. Add water if too thick; simmer a little longer if too loose.",
+      "Taste before adding any extra seasoning. Divide equally among the selected portions and pack reserved lunches before serving dinner."
+    ],
+    "stepIngredients": [
+      [
+        0
+      ],
+      [
+        1,
+        2,
+        3,
+        4,
+        "pantry:0"
+      ],
+      [
+        8,
+        9,
+        "pantry:1",
+        "pantry:2",
+        "pantry:3"
+      ],
+      [
+        0,
+        5,
+        6,
+        7,
+        10
+      ],
+      [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    ],
+    "notes": "Our untested lentil/tempeh adaptation of Chocolate Chili. Allow about 45–60 minutes from scratch. Mushroom liquid should evaporate before adding spices and tomatoes. Refrigerate early portions promptly; freeze portions needed beyond 3–4 days.",
+    "stepVersion": 3
+  },
+  "hash": {
+    "version": 1,
+    "mins": 30,
+    "pantryIngredients": [
+      [
+        1,
+        "tsp",
+        "olive oil"
+      ],
+      [
+        0.125,
+        "tsp",
+        "black pepper"
+      ]
+    ],
+    "steps": [
+      "Scrub potatoes and dice into ½-inch cubes. If raw, cover with water, bring to a boil and simmer over medium-low heat 8–12 minutes until just tender. Drain and steam-dry 5 minutes. If already cooked, use the allocated prepared potatoes.",
+      "Heat measured olive oil in a nonstick skillet over medium-high heat. Cook potatoes 8–12 minutes, turning occasionally, until browned.",
+      "Halve tomatoes, drain and rinse chickpeas, and add both to the skillet. Cook 2–3 minutes, then stir in spinach until wilted, about 1 minute.",
+      "Reduce heat to medium-low. Beat egg and egg whites together, add to the skillet with measured pepper, and stir gently for 2–4 minutes until set throughout and 160°F. Serve the selected number of portions."
+    ],
+    "stepIngredients": [
+      [
+        2
+      ],
+      [
+        2,
+        "pantry:0"
+      ],
+      [
+        3,
+        4,
+        5
+      ],
+      [
+        0,
+        1,
+        "pantry:1"
+      ]
+    ],
+    "notes": "One base batch is one adult breakfast. Allow about 25–35 minutes from raw potatoes, or 10–15 minutes with prepared potatoes.",
+    "stepVersion": 3
+  },
+  "scramble": {
+    "version": 1,
+    "mins": 20,
+    "pantryIngredients": [
+      [
+        1,
+        "tsp",
+        "olive oil"
+      ],
+      [
+        0.5,
+        "tsp",
+        "ground cumin"
+      ],
+      [
+        0.25,
+        "tsp",
+        "turmeric"
+      ]
+    ],
+    "steps": [
+      "Drain tofu and pat dry. Dice the bell pepper. Drain and rinse black beans.",
+      "Heat measured olive oil in a nonstick skillet over medium heat. Cook pepper 4–5 minutes, stirring, until starting to soften.",
+      "Crumble tofu into the skillet. Stir in measured cumin, turmeric and nutritional yeast. Cook 5–7 minutes over medium heat, stirring, until hot and excess moisture has evaporated.",
+      "Stir in beans and spinach. Cook 2–3 minutes until beans are hot and spinach wilts. Serve with the allocated salsa."
+    ],
+    "stepIngredients": [
+      [
+        0,
+        1,
+        2
+      ],
+      [
+        2,
+        "pantry:0"
+      ],
+      [
+        0,
+        4,
+        "pantry:1",
+        "pantry:2"
+      ],
+      [
+        1,
+        3,
+        5
+      ]
+    ],
+    "notes": "One base batch is one adult breakfast. The oil and spices are pantry ingredients; the salsa is already allocated.",
+    "stepVersion": 3
+  },
+  "yogurt": {
+    "version": 1,
+    "mins": 3,
+    "pantryIngredients": [
+      [
+        0.125,
+        "tsp",
+        "cinnamon, optional"
+      ]
+    ],
+    "steps": [
+      "Rinse fresh berries if needed. Spoon yogurt into a bowl and stir in oats, ground flaxseed and chia. Top with berries, walnuts and optional measured cinnamon."
+    ],
+    "stepIngredients": [
+      [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        "pantry:0"
+      ]
+    ],
+    "notes": "One base batch is one adult breakfast. Eat immediately, or refrigerate covered so the oats and chia soften.",
+    "stepVersion": 3
+  },
+  "oats": {
+    "version": 1,
+    "mins": 5,
+    "pantryIngredients": [
+      [
+        0.25,
+        "tsp",
+        "cinnamon"
+      ]
+    ],
+    "steps": [
+      "Wash, core and dice the apple. Stir oats, soy milk, chia, apple, hemp hearts and measured cinnamon together in a covered jar or container.",
+      "Refrigerate overnight, at least 8 hours. Stir well before eating. Make early jars first and refresh later in the plan week."
+    ],
+    "stepIngredients": [
+      [
+        0,
+        1,
+        2,
+        3,
+        4,
+        "pantry:0"
+      ],
+      [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    ],
+    "notes": "One base batch is one adult breakfast. Five minutes is mixing time; overnight chilling is additional.",
+    "stepVersion": 3
+  },
+  "salad": {
+    "version": 1,
+    "mins": 5,
+    "pantryIngredients": [
+      [
+        0.5,
+        "tbsp",
+        "olive oil"
+      ]
+    ],
+    "steps": [
+      "Drain canned salmon and chickpeas; rinse chickpeas. Chop cucumber and squeeze the listed lemon. Rinse greens if needed and dry well.",
+      "Whisk measured olive oil with about half the lemon juice. Toss salmon, chickpeas, greens and cucumber with dressing. Add remaining lemon juice to taste. Divide among the selected portions; for packed lunches, keep dressing separate until serving."
+    ],
+    "stepIngredients": [
+      [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      [
+        0,
+        1,
+        2,
+        3,
+        4,
+        "pantry:0"
+      ]
+    ],
+    "notes": "Uses canned salmon and ready-to-eat canned chickpeas. One base batch is one adult lunch; the scheduled two-person lunch doubles it.",
+    "stepVersion": 3
+  },
+  "backup": {
+    "version": 1,
+    "mins": 60,
+    "pantryIngredients": [],
+    "steps": [
+      "Cook the allocated dry brown rice according to its packet. If using Cookup rice, use all the rice cooked from this recipe’s dry allocation; add a splash of water and reheat, stirring, until 165°F throughout.",
+      "Cook shelled edamame according to its package; frozen edamame may need several minutes in boiling water or the microwave. Drain.",
+      "Slice avocado. Divide rice and edamame among the selected portions, then top with avocado and the measured tamari."
+    ],
+    "stepIngredients": [
+      [
+        1
+      ],
+      [
+        0
+      ],
+      [
+        0,
+        1,
+        2,
+        3
+      ]
+    ],
+    "notes": "One base batch is one adult lunch. Allow 50–60 minutes from ordinary dry brown rice, or about 5–10 minutes using prepared rice. This is the scheduled lunch after takeout; no takeout leftovers are assumed.",
+    "stepVersion": 3
+  }
+}

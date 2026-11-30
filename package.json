@@ -1,13 +1,13 @@
 {
   "name": "in-the-bank",
-  "version": "0.2.0-beta.4-cooking",
+  "version": "0.2.0-beta.5",
   "private": true,
   "description": "Local-first household meal planning PWA",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test tests/engine.test.cjs tests/build.test.cjs tests/sync.test.cjs tests/quotes.test.cjs",
+    "test": "node --test tests/engine.test.cjs tests/build.test.cjs tests/sync.test.cjs tests/quotes.test.cjs tests/recipe-content.test.cjs",
     "test:browser": "node tests/browser.cjs && node tests/auth.browser.cjs",
     "build": "node scripts/build.cjs",
     "start": "node scripts/serve.cjs",

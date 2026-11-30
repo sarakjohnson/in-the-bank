@@ -5,6 +5,7 @@ const {Store}=require('../sync.js');
 const {household,recipes,dinners}=require('./helpers.cjs');
 const {createEngine}=require('../engine.js');
 const {privateDefaults,validPrivate}=require('../state.js');
+const {togglePlanDay,planProgress,key}=require('../engine.js');
 const clone=x=>structuredClone(x);
 function fixture(options={}){
  const records={household:{data:household(),revision:0},wellness:{data:privateDefaults(),revision:0}};
@@ -67,4 +68,54 @@ test('stale pending edits conflict on restore; invalid server data never touches
   const before=f.storage.get(f.store.metaKey);
   assert.throws(()=>fixture({storage:f.storage,initial:{household:{journal:{}},household_revision:0}}),/invalid household/);assert.equal(f.storage.get(f.store.metaKey),before);
  }finally{f.store.dispose()}
+});
+test('household completion reaches another member without copying either member’s private progress',async()=>{
+ const a=fixture(),b=fixture({userId:'user-b'});
+ try{
+  b.api.read=async kind=>kind==='household'?clone(a.records.household):clone(b.records.wellness);
+  a.store.queue('household',togglePlanDay(a.store.parts.household.data,0));
+  a.store.queue('wellness',{...privateDefaults(),bank:{[key(0)]:true},journal:{[key(0)]:{Notes:'Synthetic A only'}}});
+  await a.store.flush();await b.store.pull();
+  assert.equal(planProgress(b.store.parts.household.data.completed).index,1);
+  assert.deepEqual(b.store.parts.wellness.data,privateDefaults());
+  assert.ok(!JSON.stringify(a.records.household).includes('Synthetic A only'));
+  // The next action can be made by the other household member.
+  b.api.write=a.api.write;
+  b.store.queue('household',togglePlanDay(b.store.parts.household.data,1));
+  await b.store.flush();await a.store.pull();
+  assert.equal(planProgress(a.store.parts.household.data.completed).index,2);
+  assert.equal(a.store.parts.wellness.data.journal[key(0)].Notes,'Synthetic A only');
+ }finally{a.store.dispose();b.store.dispose()}
+});
+test('offline completion and undo retain shared edits through conflicts and restore',async()=>{
+ const f=fixture();try{
+  f.api.write=async()=>{throw Error('offline')};
+  f.store.queue('household',togglePlanDay(f.store.parts.household.data,0));
+  await f.store.flush();
+  assert.equal(planProgress(f.store.parts.household.data.completed).index,1);
+  const g=fixture({storage:f.storage});try{
+   assert.equal(planProgress(g.store.parts.household.data.completed).index,1);
+   g.records.household={data:{...household(),dinner:5},revision:1};
+   await g.store.flush();
+   assert.equal(g.store.conflicts.household,true);
+   assert.equal(g.store.parts.household.data.completed[key(0)],true);
+   assert.equal(g.records.household.data.completed,undefined);
+  }finally{g.store.dispose()}
+ }finally{f.store.dispose()}
+});
+test('shopping status reaches another member through shared sync while check-ins stay private',async()=>{
+ const a=fixture(),b=fixture({userId:'user-b'}),engine=createEngine(recipes,dinners);
+ try{
+  b.api.read=async kind=>kind==='household'?clone(a.records.household):clone(b.records.wellness);
+  a.store.queue('household',engine.setShoppingStatus(a.store.parts.household.data,0,'ordered'));
+  a.store.queue('wellness',{...privateDefaults(),journal:{[key(0)]:{Energy:'4',Notes:'Synthetic private context'}}});
+  await a.store.flush();await b.store.pull();
+  assert.equal(engine.shoppingStatus(b.store.parts.household.data,0).status,'ordered');
+  assert.deepEqual(b.store.parts.wellness.data,privateDefaults());
+  b.api.write=a.api.write;
+  b.store.queue('household',engine.setShoppingStatus(b.store.parts.household.data,0,'done'));
+  await b.store.flush();await a.store.pull();
+  assert.equal(engine.shoppingStatus(a.store.parts.household.data,0).status,'done');
+  assert.equal(a.store.parts.wellness.data.journal[key(0)].Energy,'4');
+ }finally{a.store.dispose();b.store.dispose()}
 });

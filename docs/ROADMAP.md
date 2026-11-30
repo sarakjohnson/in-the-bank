@@ -12,13 +12,15 @@ Exit: automated checks pass; audit/limitations are documented; physical iPhone i
 
 The user selected Supabase and a public sign-in screen with application data protected by authentication and RLS. v0.2.0-beta.2 adds email sign-in/confirmation/recovery, shared household snapshots, separate per-user wellness snapshots, one-use invitations, revision checks, offline pending edits and explicit legacy-device imports. The backend migration and access checks are in `supabase/`; configuration and limitations are in `AUTHENTICATION.md`.
 
+The completion-driven plan update replaces calendar advancement with shared Day 1–26 completion, preview/undo, stable shopping/prep weeks and private banking. Its backward-compatible v2 snapshot validator and the v3 shared shopping extension were applied and verified on the configured hosted project on November 30, 2026. The compatible database must precede the new shell in every environment; follow `CONTRIBUTING.md` for future feature/schema updates.
+
 Complete two-person end-to-end acceptance with confirmed real accounts, owner-facing membership removal/invite revocation, account/data deletion and private-backup file import. Current administrative membership changes immediately restrict server reads/writes, but already downloaded offline copies cannot be remotely erased. Preserve revision conflicts for review rather than silently merging journal text or replacing another device's changes.
 
 Exit: two authorized members see consistent household state; one cannot read the other's private data; membership revocation and concurrent/offline edits are tested. Never ship service-role keys to the browser.
 
 ## v0.3 Recipe management and library
 
-Add recipe/component editing, source author/URL/cookbook/page/adaptation metadata, richer dietary notes, multi-recipe meals and fully structured variations. Variations update quantities, ingredients, preparation and notes together. Add variation-level notes/ratings and feedback-aware selection. Expand original pescatarian Well Fed-inspired adaptations while retaining source attribution. Make program dates reusable beyond this reset.
+Add recipe/component editing, source author/URL/cookbook/page/adaptation metadata, richer dietary notes, multi-recipe meals and fully structured variations. Variations update quantities, ingredients, preparation and notes together. Add variation-level notes/ratings and feedback-aware selection. Expand original pescatarian Well Fed-inspired adaptations while retaining source attribution. Make plan length and content reusable beyond the supplied 26-day sequence; calendar-independent pacing is already implemented.
 
 Exit: authoring prevents invalid references/cycles; recipe views, copying, groceries and dietary notes agree for every variation. Review new recipes in the kitchen before describing them as tested.
 

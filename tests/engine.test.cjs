@@ -65,6 +65,22 @@ test('dinner, reserved lunches and breakfast scale independently', () => {
   assert.equal(engine.servings(s, 25, 'dinner'), 4);
   assert.equal(engine.servings(s, 2, 'dinner'), 4); // takeout
 });
+test('cookbook yields follow household portions while component batches keep their own yields', () => {
+  const s = { ...household(), lunch: 2, breakfast: 3 };
+  assert.equal(engine.recipeServings(s, 'd0'), 4);
+  assert.equal(engine.recipeServings(s, 'yogurt'), 3);
+  assert.equal(engine.recipeServings(s, 'backup'), 2);
+  const component = recipes.cakes.components[0][0];
+  assert.equal(engine.recipeServings(s, component), recipes[component].servings);
+  assert.equal(recipes.d0.servings, 3, 'The original recipe yield is the scaling denominator');
+  assert.deepEqual(engine.expand('d0', engine.recipeServings(s, 'd0'))[0], [2, 'cup', 'dry lentils']);
+  s.meals[B.key(1)] = { lunch: 'backup' };
+  assert.equal(engine.servings(s, 0, 'dinner'), 2, 'Scheduled dinners reserve only actual leftovers');
+  assert.equal(engine.recipeServings(s, 'd0'), 4, 'Cookbook uses household defaults without a plan date');
+  s.lunch = 0;
+  assert.equal(engine.recipeServings(s, 'd0'), 2);
+  assert.equal(engine.recipeServings(s, 'backup'), 1);
+});
 test('automatic lunches follow dinner swaps and takeout falls back', () => {
   const s = household();
   assert.equal(engine.meal(s, 1, 'lunch'), 'leftover');
@@ -138,6 +154,103 @@ test('progress ignores invalid dates and nonboolean values; missed days do not r
   assert.equal(B.bankCount(bank), 2);
   bank[B.key(0)] = false;
   assert.equal(B.bankCount(bank), 1);
+});
+test('the household stays on the first unfinished plan day, independent of calendar or private banking', () => {
+  assert.deepEqual(B.planProgress(), { index: 0, complete: false, completed: 0 });
+  const s = household();
+  s.bank = { [B.key(0)]: true };
+  assert.equal(B.planProgress(s.completed).index, 0);
+  const next = B.togglePlanDay(s, 0);
+  assert.equal(next.version, 2);
+  assert.deepEqual(next.completed, { [B.key(0)]: true });
+  assert.equal(B.planProgress(next.completed).index, 1);
+  assert.equal(s.completed, undefined, 'Completing a day does not mutate the previous snapshot');
+  assert.throws(() => B.togglePlanDay(next, 2), /current plan day/);
+  assert.throws(() => B.togglePlanDay(next, -1), /Invalid plan day/);
+  assert.throws(() => B.togglePlanDay(next, 26), /Invalid plan day/);
+});
+test('undo returns to an unfinished day while preserving later completions and every meal allocation', () => {
+  let s = household();
+  s.meals[B.key(1)] = { dinner: 'cakes' };
+  s.variations[B.key(3)] = { dinner: 'Tofu' };
+  s.purchased[0] = { 'synthetic|cup|1': true };
+  s.prep[0] = { rice: true };
+  const before = structuredClone(s), groceries = engine.aggregate(s, 0);
+  for (let i = 0; i < 9; i++) s = B.togglePlanDay(s, i);
+  assert.equal(B.planProgress(s.completed).index, 9);
+  assert.equal(B.whichWeek(B.planProgress(s.completed).index), 1);
+  s = B.togglePlanDay(s, 2);
+  assert.equal(B.planProgress(s.completed).index, 2);
+  assert.equal(s.completed[B.key(8)], true);
+  s = B.togglePlanDay(s, 2);
+  assert.equal(B.planProgress(s.completed).index, 9);
+  for (const field of Object.keys(before).filter(k => k !== 'version')) assert.deepEqual(s[field], before[field]);
+  assert.deepEqual(engine.aggregate(s, 0), groceries);
+  assert.equal(engine.meal(s, 8, 'lunch'), 'leftover');
+  assert.equal(engine.servings(s, 7, 'dinner'), 3);
+});
+test('finishing day 26 completes the plan and retains the final recipes; undo reopens it', () => {
+  let s = household();
+  for (let i = 0; i < 26; i++) s = B.togglePlanDay(s, i);
+  assert.deepEqual(B.planProgress(s.completed), { index: 25, complete: true, completed: 26 });
+  assert.equal(engine.validImport(s), true);
+  s = B.togglePlanDay(s, 25);
+  assert.deepEqual(B.planProgress(s.completed), { index: 25, complete: false, completed: 25 });
+});
+test('shared completion validates strictly, exports separately from private data and accepts legacy v1 records', () => {
+  const old = household(), current = B.togglePlanDay(old, 0);
+  assert.equal(engine.validImport(old), true);
+  assert.equal(engine.validImport(current), true);
+  assert.deepEqual(engine.householdSnapshot({ ...current, bank: { [B.key(4)]: true }, journal: { secret: 'synthetic' } }), current);
+  const invalid = [null, [], { [B.key(0)]: 'true' }, { '2026-12-25': true }, { [B.key(0)]: { done: true } }];
+  for (const completed of invalid) assert.equal(engine.validImport({ ...current, completed }), false);
+  assert.equal(engine.validImport({ ...old, completed: {} }), false);
+  assert.equal(engine.validImport({ ...current, surprise: {} }), false);
+  const missing = structuredClone(current);delete missing.completed;
+  assert.equal(engine.validImport(missing), false);
+});
+test('shopping is shared per plan week and does not mark ingredients purchased or advance a day', () => {
+  const before = household();
+  const s = engine.setShoppingStatus(before, 0, 'ordered');
+  assert.equal(s.version, 3);
+  assert.equal(engine.validImport(s), true);
+  assert.deepEqual(engine.shoppingStatus(s, 0), { status: 'ordered', changed: false });
+  assert.equal(engine.shoppingStatus(s, 1).status, 'needed');
+  assert.deepEqual(s.purchased, before.purchased);
+  assert.deepEqual(s.completed, {});
+  assert.equal(before.shopping, undefined);
+  const completed = B.togglePlanDay(s, 0);
+  assert.equal(completed.version, 3);
+  assert.equal(engine.validImport(completed), true);
+  assert.equal(engine.shoppingStatus(completed, 0).status, 'ordered');
+  assert.throws(() => engine.setShoppingStatus(s, 4, 'done'), /Invalid shopping/);
+  assert.throws(() => engine.setShoppingStatus(s, 0, 'purchased'), /Invalid shopping/);
+  const oversized = household();oversized.manual[0] = Array.from({ length: 600 }, () => 'x'.repeat(180));
+  assert.throws(() => engine.setShoppingStatus(oversized, 0, 'done'), /too large/);
+  assert.equal(oversized.shopping, undefined, 'An oversized imported list remains recoverable');
+});
+test('shopping needs review when ingredient demand changes, preserving the saved status until reconfirmed', () => {
+  let s = engine.setShoppingStatus(household(), 0, 'done');
+  s.purchased[0] = { synthetic: true };s.prep[0] = { rice: true };
+  assert.deepEqual(engine.shoppingStatus(s, 0), { status: 'done', changed: false });
+  s.dinner = 4;
+  assert.deepEqual(engine.shoppingStatus(s, 0), { status: 'needed', changed: true });
+  assert.equal(s.shopping[0].status, 'done');
+  s = engine.setShoppingStatus(s, 0, 'done');
+  assert.deepEqual(engine.shoppingStatus(s, 0), { status: 'done', changed: false });
+  s.manual[0] = ['Synthetic new item'];
+  assert.equal(engine.shoppingStatus(s, 0).changed, true);
+  s = engine.setShoppingStatus(s, 0, 'ordered');s.pantry.push('dry lentils');
+  assert.equal(engine.shoppingStatus(s, 0).changed, true);
+});
+test('shopping snapshots use a strict v3 whitelist and preserve private export boundaries', () => {
+  const s = engine.setShoppingStatus(household(), 2, 'done');
+  assert.deepEqual(engine.householdSnapshot({ ...s, journal: { private: 'synthetic' }, bank: {} }), s);
+  const invalid = [null, [], { 4: s.shopping[2] }, { 0: { status: 'yes', signature: '[]' } }, { 0: { status: 'done', signature: '[]', journal: {} } }, { 0: { status: 'done', signature: '' } }, { 0: { status: 'done', signature: 2 } }];
+  for (const shopping of invalid) assert.equal(engine.validImport({ ...s, shopping }), false);
+  assert.equal(engine.validImport({ ...s, version: 2 }), false);
+  const missing = structuredClone(s);delete missing.shopping;
+  assert.equal(engine.validImport(missing), false);
 });
 test('local calendar dates are correct before/after the program and across month boundaries', () => {
   assert.equal(B.todayIndex(new Date(2026, 10, 28, 23)), -1);

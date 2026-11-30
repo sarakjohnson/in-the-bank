@@ -1,6 +1,6 @@
 # In the Bank
 
-A phone-first pescatarian meal-planning and wellness PWA. This v0.2.0-beta.4-cooking continues the supplied v0.1 application: the adopted pastel botanical design, 40 recipes/components and the November 29–December 24, 2026 plan. The app keeps its vanilla HTML/CSS/JavaScript architecture and uses the official Supabase SDK for sign-in and authorized household/private persistence.
+A phone-first pescatarian meal-planning and wellness PWA. This v0.2.0-beta.5 continues the supplied v0.1 application: the adopted pastel botanical design, 40 recipes/components and the 26-day household meal sequence. The app keeps its vanilla HTML/CSS/JavaScript architecture and uses the official Supabase SDK for sign-in and authorized household/private persistence.
 
 ## Run and validate
 
@@ -26,11 +26,14 @@ npm run test:browser
 
 On Linux CI, use `npx playwright install --with-deps chromium webkit`. Browser tests use a temporary localhost port, synthetic data and disposable browser profiles; screenshots in ignored `test-results/` are for visual inspection. This is Chromium and WebKit emulation, not a physical iPhone installation test.
 
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing functionality. It covers persistence review, schema migrations, authorization checks and the database-before-shell release order.
+
 ## Implementation
 
 - `data.js`: seed recipes, source attribution and four display weeks (8/7/7/4 days).
 - `engine.js`: pure recipe graph expansion, servings/leftovers, compatible-unit aggregation, King Soopers batching, progress/date helpers and household validation/export projection.
-- `app.js`: existing DOM views/actions, clipboard/export/import and save/offline/update status.
+- `app.js`: DOM views/actions, clipboard/export/import and save/offline/update status.
+- `checkin.js`, `effects.js`: optional icon-led check-in sliders/context pills and reduced-motion-aware banking confetti.
 - `auth.js`, `sync.js`, `state.js`: public sign-in gate, authenticated loading, versioned offline queues and shared/private validation/defaults.
 - `supabase/`: household/private schema, RLS and reversible synthetic authorization checks.
 - `style.css`: the adopted design kit’s palette, locally bundled Plus Jakarta Sans, floating dock, scrolling recipe page/ingredient drawer and accessible mobile controls.
@@ -42,7 +45,15 @@ On Linux CI, use `npx playwright install --with-deps chromium webkit`. Browser t
 
 Recipe components specify required component servings per base recipe yield. Expansion follows each graph path and sums all ingredient demand, including repeated shared-component uses; prepared batch inventory is future work. Volumes normalize US teaspoons/tablespoons/cups; mass aliases normalize pounds/ounces. Count, package sizes, dry/cooked ingredients and weight/volume remain distinct. Grocery totals describe recipe use, not optimized package purchases.
 
-Dinner settings specify dinner eaters and independently reserved lunch portions. Only a following automatic-leftover lunch adds a dinner reserve. Manual lunches remove that reserve; takeout uses a backup. Zero reserved portions disables automatic leftovers and leaves a single backup lunch portion. Shopping for the cooking week includes its cross-week lunch reserve; the next week's list does not purchase those leftovers twice. Cooking-view scaling is a preview; household settings drive groceries. Purchased marks include quantity, so increased requirements return to the shopping list. Earlier v0.1 ingredient-only purchase marks may need to be checked again after upgrading.
+Dinner settings specify dinner eaters and independently reserved lunch portions. Only a following automatic-leftover lunch adds a dinner reserve. Manual lunches remove that reserve; takeout uses a backup. Zero reserved portions disables automatic leftovers and leaves a single backup lunch portion. Shopping for the cooking week includes its cross-week lunch reserve; the next week's list does not purchase those leftovers twice. Cookbook meals open with household portions (dinner plus reserved lunches, breakfast, or lunch); standalone components retain their base batch yield. Today and Plan use the actual scheduled portions. Cooking-view scaling is a preview; household settings drive groceries. Purchased marks include quantity, so increased requirements return to the shopping list. Earlier v0.1 ingredient-only purchase marks may need to be checked again after upgrading.
+
+The meal plan advances only when either household member selects **Bank Day N** at the bottom of Today, in Plan, or in Bank. Day 1 stays current across midnight, later dates, reloads and offline reopening until completed. The next unfinished day opens immediately; shopping and Cookup follow the same four plan weeks. All recipes remain available for preview, and undo reopens a completed day without removing later work. Completion also banks that day privately for the person who clicked it; private banking alone does not move the household plan.
+
+The explicit completion action upgrades a legacy v1 household snapshot to v2 with shared `completed` flags. Recipes, swaps, portions, grocery/prep checks and legacy private banks keep their existing stable identifiers. Existing private records are never inferred as shared completion. `supabase/migrations/20261130012748_completion_driven_plan.sql` was applied to the configured hosted project on November 30, 2026. It accepts both versions without rewriting records; reverting to an older shell after v2 writes requires a compatible client, not deletion of completion data.
+
+Private check-ins start with narrow icon/label tiles and saved-value badges. Choosing a category opens its tap/drag scale below the grid. Only the scale currently being edited is shown; selecting another replaces it, and saved values remain on the tiles. Returning to a plan day starts compact. Tapping a category again or pressing Escape closes that field, with clear unlogged states, preset context pills and optional custom notes. Current phase appears above the Bank mosaic; January experiments are hidden without deleting stored private selections. Shopping has shared per-week To shop / Ordered / Done states, a homepage Done toggle and a review indication if ingredients change after an order. Status does not place retailer orders or change individual purchased checks.
+
+Shopping status explicitly upgrades the household snapshot to v3, preserving v1/v2 reading support and all existing completions. `supabase/migrations/20261130014202_shopping_status.sql` was applied after the completion migration on November 30, 2026. Both migrations passed live synthetic rollback tests. See [authentication/storage](docs/AUTHENTICATION.md) for remote migration versions; do not replay these migrations against the configured project. A different environment needs the compatible schema before this shell is published.
 
 ## Privacy and persistence
 

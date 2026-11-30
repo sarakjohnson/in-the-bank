@@ -35,6 +35,11 @@ globalThis.Supabase={createClient(){
    if(name==='itb_create_invite')return {data:{code:'a'.repeat(64),expires_at:new Date(Date.now()+86400000).toISOString()}};
    return {data:home};
  },from(table){
+   if(table==='itb_recipe_content')return {select(){return {async eq(){
+    if(!navigator.onLine||localStorage.getItem('fixture:offline'))return {error:{message:'TypeError: Failed to fetch'}};
+    if(localStorage.getItem('fixture:recipe-deny'))return {error:{message:'Permission denied',code:'42501',status:403}};
+    return {data:read('fixture:recipes')||[]};
+   }}}};
    const kind=table==='itb_household_state'?'household':'wellness';let changes,expected;
    const q={select(){return q},eq(col,v){if(col==='revision')expected=v;return q},update(v){changes=v;return q},async single(){return {data:record(kind)}},async maybeSingle(){if(!navigator.onLine||localStorage.getItem('fixture:offline'))return {error:{message:'offline'}};const before=record(kind);if(before.revision!==expected)return {data:null};write(key(kind),{data:changes.data,revision:changes.revision});return {data:{revision:changes.revision}}}};return q;
  }};globalThis.testClient=client;return client;
@@ -98,6 +103,76 @@ const signIn=async page=>{await page.locator('#auth-email').fill('synthetic@exam
      await page.evaluate(()=>localStorage.setItem('fixture:user','cccccccc-cccc-4ccc-8ccc-cccccccccccc'));await signIn(page);assert.deepEqual(await page.evaluate(()=>BankCloud.store.parts.wellness.data.journal),{});assert.ok((await page.evaluate(()=>BankCloud.keys.wellness)).includes('cccccccc'));assert.deepEqual(errors,[]);
     });
     await context.close();
+    await check(name+': shared completion and shopping refresh while private banking stays separate',async()=>{
+     const c=await browser.newContext({viewport:{width:320,height:844},isMobile:true,hasTouch:true});
+     try{
+      const p=await c.newPage();await p.goto(url);await signIn(p);
+      await p.locator('[data-a="complete"][data-i="0"]').click();
+      await p.evaluate(()=>BankCloud.retry());
+      assert.equal(await p.locator('#program-day').innerText(),'Day 02 / 26');
+      assert.equal(await p.evaluate(()=>BankCloud.store.parts.household.data.completed['2026-11-29']),true);
+      await p.evaluate(()=>{
+       const k='fixture:server:household:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+       const remote=JSON.parse(localStorage.getItem(k));
+       remote.data=BankEngine.togglePlanDay(remote.data,1);remote.revision++;
+       localStorage.setItem(k,JSON.stringify(remote));
+      });
+      await p.evaluate(()=>BankCloud.store.pull());
+      assert.equal(await p.locator('#program-day').innerText(),'Day 03 / 26');
+      await p.locator('#nav [data-v="shop"]').click();await p.locator('[data-v="ordered"][data-a="shoppingstatus"]').click();await p.evaluate(()=>BankCloud.retry());
+      await p.evaluate(()=>{
+       const k='fixture:server:household:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',r=JSON.parse(localStorage.getItem(k));
+       r.data=engine.setShoppingStatus(r.data,0,'done');r.revision++;localStorage.setItem(k,JSON.stringify(r));
+      });
+      await p.evaluate(()=>BankCloud.store.pull());
+      assert.equal(await p.locator('[data-v="done"][data-a="shoppingstatus"]').getAttribute('aria-pressed'),'true');
+      const bank=await p.evaluate(()=>BankCloud.store.parts.wellness.data.bank);
+      assert.deepEqual(bank,{'2026-11-29':true});
+      await p.reload();await p.locator('#nav button').first().waitFor();
+      assert.equal(await p.locator('#program-day').innerText(),'Day 03 / 26');
+     }finally{await c.close()}
+    });
+    await check(name+': household recipe revisions show scaled pantry amounts, keep shopping fixed and reopen from the account cache',async()=>{
+     const updates=require('../recipes/week-1-content.json');
+     const rows=Object.entries(updates).map(([recipe_id,content])=>({recipe_id,content,revision:1}));
+     const state={...require('./helpers.cjs').household(),lunch:2};
+     const expected=require('../engine.js').createEngine(require('./helpers.cjs').recipes,require('./helpers.cjs').dinners).shoppingSignature(state,0);
+     for(const pathname of ['/','/in-the-bank/']){
+      const c=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+      try{
+       if(name==='chromium')await c.grantPermissions(['clipboard-read','clipboard-write']);
+       await c.addInitScript(({rows,state})=>{
+        if(!localStorage.getItem('fixture:recipes'))localStorage.setItem('fixture:recipes',JSON.stringify(rows));
+        if(!localStorage.getItem('fixture:server:household:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'))localStorage.setItem('fixture:server:household:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',JSON.stringify({data:state,revision:0}));
+       },{rows,state});
+       const p=await c.newPage();await p.goto('http://127.0.0.1:'+port+pathname);await signIn(p);
+       assert.equal(await p.evaluate(()=>engine.shoppingSignature(BankCloud.store.parts.household.data,0)),expected);
+       await p.getByRole('button',{name:'Open current day’s dinner',exact:true}).click();
+       assert.equal(await p.locator('.serving-control b').innerText(),'4 servings');
+       assert.equal(await p.locator('.cooking-ingredients [data-cook-ref="pantry:0"] b').innerText(),'2 tbsp');
+       assert.equal(await p.locator('.cooking-ingredients [data-cook-ref="pantry:3"] b').innerText(),'1 tbsp');
+       assert.match(await p.locator('.step-text').nth(1).innerText(),/medium heat/);
+       await p.locator('.step-select').nth(4).click();
+       assert.ok(await p.locator('.cooking-ingredients [data-cook-ref="pantry:3"]').evaluate(el=>el.classList.contains('is-current')));
+       await p.getByRole('button',{name:'Increase servings',exact:true}).click();
+       assert.equal(await p.locator('.cooking-ingredients [data-cook-ref="pantry:0"] b').innerText(),'2.5 tbsp');
+       if(name==='chromium'){
+        await p.getByRole('button',{name:'Copy complete recipe',exact:true}).click();
+        const copy=await p.evaluate(()=>navigator.clipboard.readText());assert.match(copy,/Pantry \/ on hand:/);assert.match(copy,/1.25 tbsp lemon juice/);assert.match(copy,/2.5 cup dry lentils/);
+       }
+       for(const width of [320,375,390,430]){await p.setViewportSize({width,height:844});assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
+       await p.setViewportSize({width:390,height:844});await p.locator('[data-a="cooklayout"]').click();
+       await p.setViewportSize({width:320,height:844});
+       assert.ok(await p.locator('.ingredient-drawer').evaluate(el=>el.open));
+       await p.locator('.step-select').nth(4).click();assert.ok(await p.locator('.ingredient-drawer [data-cook-ref="pantry:3"]').evaluate(el=>el.classList.contains('is-current')));
+       await p.screenshot({path:path.join(output,name+'-revised-lentil-stew'+(pathname==='/'?'-root':'')+'.png'),fullPage:false});
+       await p.getByRole('button',{name:'Close',exact:true}).click();
+       await p.evaluate(()=>localStorage.setItem('fixture:offline','yes'));await p.reload();await p.locator('#nav button').first().waitFor();
+       await p.getByRole('button',{name:'Open current day’s dinner',exact:true}).click();assert.ok(await p.locator('#modal').innerText().then(t=>t.includes('Pantry · lemon juice')));
+       await p.evaluate(()=>{localStorage.removeItem('fixture:offline');localStorage.setItem('fixture:recipe-deny','yes')});await p.reload();await p.getByText('Could not load household recipes: Permission denied',{exact:true}).waitFor();assert.equal(await p.locator('#nav button').count(),0);
+      }finally{await c.close()}
+     }
+    });
     const missing=await browser.newContext();await missing.route('**/config.js',r=>r.fulfill({contentType:'text/javascript',body:'globalThis.BANK_CONFIG=null;'}));const locked=await missing.newPage();await locked.goto(url);await check(name+': missing configuration exposes no functional sign-in or app',async()=>{await locked.getByRole('heading',{name:'Sign-in setup required',exact:true}).waitFor();assert.equal(await locked.locator('form').count(),0);assert.equal(await locked.locator('script[src="./app.js"]').count(),0)});await missing.close();
    }finally{await browser.close()}
   }

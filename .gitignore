@@ -22,3 +22,7 @@ in-the-bank-private*.json
 
 # Third-party inspiration with unverified redistribution rights
 design/private-reference/
+
+# Generated browser configuration and SDK bundle
+config.js
+vendor/

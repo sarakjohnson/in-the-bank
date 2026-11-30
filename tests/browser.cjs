@@ -12,6 +12,9 @@ const STORE = 'in-the-bank:v1', PRIVATE = 'in-the-bank:private:v1';
 const output = path.resolve(__dirname, '../test-results');
 let version = false, breakPrecache = false;
 const server = createServer(build(), (file, bytes) => {
+  // Isolated v0.1 engine/UI/PWA regressions use synthetic local data. The real
+  // authentication entry point is tested separately in auth.browser.cjs.
+  if(file==='auth.js')return Buffer.from("const fixtureApp=document.createElement('script');fixtureApp.src='./app.js';document.body.append(fixtureApp);");
   if (breakPrecache && file === 'icon-512.png') throw Error('Synthetic asset failure');
   return file === 'sw.js' && version ? Buffer.from(bytes.toString().replace(cacheVersion, cacheVersion+'-test-update')) : bytes;
 });

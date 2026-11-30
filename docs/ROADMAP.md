@@ -10,7 +10,9 @@ Exit: automated checks pass; audit/limitations are documented; physical iPhone i
 
 ## v0.2 Authentication and shared household persistence
 
-Choose a backend after comparing the required access controls, operational cost and offline support; Supabase is a candidate, not a dependency commitment. Model household membership, shared plans/recipes/prep/groceries and per-user private wellness records separately. Implement authorization and row-level rules, invitation/revocation, migration from local v1 data, schema versioning, visibly failed writes, offline queue/conflicts and safe export/delete behavior.
+The user selected Supabase and a public sign-in screen with application data protected by authentication and RLS. v0.2.0-beta.2 adds email sign-in/confirmation/recovery, shared household snapshots, separate per-user wellness snapshots, one-use invitations, revision checks, offline pending edits and explicit legacy-device imports. The backend migration and access checks are in `supabase/`; configuration and limitations are in `AUTHENTICATION.md`.
+
+Complete two-person end-to-end acceptance with confirmed real accounts, owner-facing membership removal/invite revocation, account/data deletion and private-backup file import. Current administrative membership changes immediately restrict server reads/writes, but already downloaded offline copies cannot be remotely erased. Preserve revision conflicts for review rather than silently merging journal text or replacing another device's changes.
 
 Exit: two authorized members see consistent household state; one cannot read the other's private data; membership revocation and concurrent/offline edits are tested. Never ship service-role keys to the browser.
 

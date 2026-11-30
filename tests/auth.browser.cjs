@@ -1,0 +1,105 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const os=require('node:os');
+const path=require('node:path');
+const {chromium,webkit}=require('playwright');
+const {build}=require('../scripts/build.cjs');
+const {createServer}=require('../scripts/serve.cjs');
+const output=path.resolve(__dirname,'../test-results');
+// Replace only the SDK transport, never auth.js, app.js or sync.js. No live
+// accounts, credentials or emails are created/sent by browser tests.
+const sdkFixture=`
+globalThis.Supabase={createClient(){
+ const read=k=>JSON.parse(localStorage.getItem(k)||'null'),write=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+ const uid=()=>localStorage.getItem('fixture:user')||'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+ const home='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+ const session=()=>({user:{id:uid(),email:'synthetic@example.invalid'},expires_at:Math.floor(Date.now()/1000)+3600});
+ let listener=()=>{};
+ const key=k=>'fixture:server:'+k+':'+(k==='wellness'?uid():home);
+ const record=k=>read(key(k))||{data:k==='household'?BankState.householdDefaults():BankState.privateDefaults(),revision:0};
+ const client={auth:{
+  onAuthStateChange(fn){listener=fn;if(localStorage.getItem('fixture:recovery'))queueMicrotask(()=>fn('PASSWORD_RECOVERY',session()));return {data:{subscription:{unsubscribe(){}}}}},
+  async getSession(){return {data:{session:read('fixture:session')}}},
+  async signInWithPassword({password}){if(password==='incorrect')return {error:{message:'Invalid login credentials'}};const s=session();write('fixture:session',s);listener('SIGNED_IN',s);return {data:{session:s}}},
+  async signUp(){write('fixture:signup',true);if(localStorage.getItem('fixture:signup-error'))return {error:{message:'Sign-up is temporarily unavailable'}};return {data:{session:null}}},
+  async resetPasswordForEmail(){write('fixture:reset',true);return {data:{}}},
+  async updateUser(){localStorage.removeItem('fixture:recovery');return {data:{}}},
+  async signOut(){localStorage.removeItem('fixture:session');listener('SIGNED_OUT',null);return {error:null}}
+ },async rpc(name,args){
+   if(name==='itb_bootstrap'){
+    if(!navigator.onLine||localStorage.getItem('fixture:offline'))return {error:{message:'TypeError: Failed to fetch',code:''}};
+    if(localStorage.getItem('fixture:deny'))return {error:{message:'Permission denied',code:'42501',status:403}};
+    const h=record('household'),w=record('wellness');return {data:{household_id:home,role:'owner',household:h.data,household_revision:h.revision,wellness:w.data,wellness_revision:w.revision}};
+   }
+   if(name==='itb_create_invite')return {data:{code:'a'.repeat(64),expires_at:new Date(Date.now()+86400000).toISOString()}};
+   return {data:home};
+ },from(table){
+   const kind=table==='itb_household_state'?'household':'wellness';let changes,expected;
+   const q={select(){return q},eq(col,v){if(col==='revision')expected=v;return q},update(v){changes=v;return q},async single(){return {data:record(kind)}},async maybeSingle(){if(!navigator.onLine||localStorage.getItem('fixture:offline'))return {error:{message:'offline'}};const before=record(kind);if(before.revision!==expected)return {data:null};write(key(kind),{data:changes.data,revision:changes.revision});return {data:{revision:changes.revision}}}};return q;
+ }};globalThis.testClient=client;return client;
+}};`;
+const check=async(name,fn)=>{await fn();console.log('PASS '+name)};
+const signIn=async page=>{await page.locator('#auth-email').fill('synthetic@example.invalid');await page.locator('#auth-password').fill('synthetic-password');await page.locator('#auth-submit').click();await page.locator('#nav button').first().waitFor()};
+(async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'bank-auth-'));
+ const server=createServer(build(dir,{config:{url:'https://synthetic.supabase.co',publishableKey:'sb_publishable_synthetic'}}), (file,bytes)=>file==='vendor/supabase.js'?Buffer.from(sdkFixture):bytes);
+ try{
+  await fs.mkdir(output,{recursive:true});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const port=server.address().port,url='http://127.0.0.1:'+port+'/in-the-bank/';
+  for(const [name,type] of [['chromium',chromium],['webkit',webkit]]){
+   const browser=await type.launch(name==='chromium'?{channel:'chromium'}:{});
+   try{
+    const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,timezoneId:'America/Denver'});
+    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+    await page.goto(url);await page.locator('#auth-submit').waitFor();
+    await check(name+': public sign-in gates application and previous device data',async()=>{
+     await page.evaluate(()=>localStorage.setItem('in-the-bank:private:v1',JSON.stringify({bank:{},journal:{'2026-11-29':{Notes:'Synthetic legacy private note'}},experiments:[]})));
+     await page.reload();await page.locator('#auth-submit').waitFor();assert.equal(await page.locator('script[src="./app.js"]').count(),0);assert.equal(await page.locator('#nav button').count(),0);assert.ok(!await page.locator('body').innerText().then(t=>t.includes('legacy private note')));
+     for(const width of [320,375,390,430]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
+     await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(output,name+'-signin.png'),fullPage:true});
+    });
+    await check(name+': failed login stays locked; registration errors preserve a usable form',async()=>{
+     await page.locator('#auth-email').fill('synthetic@example.invalid');await page.locator('#auth-password').fill('incorrect');await page.locator('#auth-submit').click();await page.getByText('Invalid login credentials',{exact:true}).waitFor();assert.equal(await page.locator('#nav button').count(),0);
+     await page.getByRole('button',{name:'Create an account',exact:true}).click();await page.locator('#auth-email').fill('synthetic@example.invalid');await page.locator('#auth-password').fill('synthetic-password');await page.evaluate(()=>localStorage.setItem('fixture:signup-error','yes'));await page.locator('#auth-submit').click();await page.getByText('Sign-up is temporarily unavailable',{exact:true}).waitFor();assert.ok(await page.locator('#auth-submit').isEnabled());assert.equal(await page.locator('#auth-result').count(),0);await page.evaluate(()=>localStorage.removeItem('fixture:signup-error'));
+    });
+    await check(name+': registration and recovery replace the form with visible, focused next steps',async()=>{
+     await page.locator('#auth-submit').click();await page.getByRole('heading',{name:'Check your email',exact:true}).waitFor();assert.equal(await page.locator('#auth-password').count(),0);assert.equal(await page.locator('#auth-email').count(),0);assert.equal(await page.evaluate(()=>document.activeElement.id),'auth-result');
+     const bounds=await page.locator('#auth-result').boundingBox();assert.ok(bounds.y>=0&&bounds.y+bounds.height<=844);
+     assert.ok((await page.locator('.auth-card [role="status"]').innerText()).includes('confirmation link'));await page.screenshot({path:path.join(output,name+'-registration-success.png'),fullPage:false});
+     await page.getByRole('button',{name:'Back to sign in',exact:true}).click();assert.equal(await page.locator('#auth-password').inputValue(),'');assert.equal(await page.locator('#auth-email').inputValue(),'synthetic@example.invalid');
+     await page.getByRole('button',{name:'Forgot password?',exact:true}).click();await page.locator('#auth-email').fill('synthetic@example.invalid');await page.locator('#auth-submit').click();await page.getByRole('heading',{name:'Check your email',exact:true}).waitFor();assert.equal(await page.locator('form').count(),0);assert.ok((await page.locator('.auth-card [role="status"]').innerText()).includes('If an account exists'));await page.getByRole('button',{name:'Back to sign in',exact:true}).click();
+    });
+    await check(name+': authenticated app separates household and private sync; old data imports explicitly',async()=>{
+     await signIn(page);assert.equal(await page.evaluate(()=>BankCloud.store.parts.wellness.data.journal['2026-11-29']),undefined);
+     await page.getByRole('button',{name:'Settings',exact:true}).click();
+     page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Import previous private check-ins',exact:true}).click();await page.evaluate(()=>BankCloud.retry());
+     assert.equal(await page.evaluate(()=>BankCloud.store.parts.wellness.data.journal['2026-11-29'].Notes),'Synthetic legacy private note');
+     assert.ok(await page.evaluate(()=>localStorage.getItem('in-the-bank:private:v1')));assert.ok(!await page.evaluate(()=>JSON.stringify(BankCloud.store.parts.household.data).includes('private note')));
+     await page.getByRole('button',{name:'Create household invite code',exact:true}).click();assert.equal((await page.locator('#modal textarea').inputValue()).length,64);await page.getByRole('button',{name:'Close',exact:true}).click();
+     await page.evaluate(async()=>{await navigator.serviceWorker.ready});await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+    });
+    await check(name+': valid cached session reopens offline and detects a concurrent edit on reconnect',async()=>{
+     // WebKit's protocol offline toggle can fail navigation internally. Stop the
+     // preview server instead, proving the cached shell works with no server.
+     if(name==='webkit'){await page.evaluate(()=>localStorage.setItem('fixture:offline','yes'));await new Promise(resolve=>server.close(resolve))}else await context.setOffline(true);
+     await page.reload();await page.locator('#nav button').first().waitFor();
+     await page.getByRole('button',{name:'Settings',exact:true}).click();await page.locator('#s-dinner').fill('5');await page.getByRole('button',{name:'Save portions',exact:true}).click();
+     await page.evaluate(()=>{const k='fixture:server:household:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';localStorage.setItem(k,JSON.stringify({data:{...BankState.householdDefaults(),dinner:3},revision:1}))});
+     if(name==='webkit'){await new Promise(resolve=>server.listen(port,'127.0.0.1',resolve));await page.evaluate(()=>localStorage.removeItem('fixture:offline'))}else await context.setOffline(false);
+     await page.evaluate(()=>BankCloud.retry());await page.waitForFunction(()=>BankCloud.store.conflicts.household);assert.equal(await page.evaluate(()=>BankCloud.store.parts.household.data.dinner),5);
+     await page.getByRole('button',{name:'Settings',exact:true}).click();page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Load server version',exact:true}).click();await page.waitForFunction(()=>BankCloud.store.parts.household.data.dinner===3);await page.getByRole('button',{name:'Close',exact:true}).click();
+    });
+    await check(name+': authorization failure refuses cached fallback and session expiry locks the app',async()=>{
+     await page.evaluate(()=>localStorage.setItem('fixture:deny','yes'));await page.reload();await page.getByText('Could not load your household: Permission denied',{exact:true}).waitFor();assert.equal(await page.locator('#nav button').count(),0);
+     await page.evaluate(()=>{localStorage.removeItem('fixture:deny');const s=JSON.parse(localStorage.getItem('fixture:session'));s.expires_at=1;localStorage.setItem('fixture:session',JSON.stringify(s))});await page.reload();await page.getByText('Your session has expired. Connect and sign in again.',{exact:true}).waitFor();assert.equal(await page.locator('#nav button').count(),0);
+    });
+    await check(name+': sign-out locks immediately; a second account gets its own private records',async()=>{
+     await signIn(page);await page.getByRole('button',{name:'Settings',exact:true}).click();await page.getByRole('button',{name:'Sign out',exact:true}).click();await page.locator('#auth-submit').waitFor();assert.equal(await page.locator('#nav button').count(),0);
+     await page.evaluate(()=>localStorage.setItem('fixture:user','cccccccc-cccc-4ccc-8ccc-cccccccccccc'));await signIn(page);assert.deepEqual(await page.evaluate(()=>BankCloud.store.parts.wellness.data.journal),{});assert.ok((await page.evaluate(()=>BankCloud.keys.wellness)).includes('cccccccc'));assert.deepEqual(errors,[]);
+    });
+    await context.close();
+    const missing=await browser.newContext();await missing.route('**/config.js',r=>r.fulfill({contentType:'text/javascript',body:'globalThis.BANK_CONFIG=null;'}));const locked=await missing.newPage();await locked.goto(url);await check(name+': missing configuration exposes no functional sign-in or app',async()=>{await locked.getByRole('heading',{name:'Sign-in setup required',exact:true}).waitFor();assert.equal(await locked.locator('form').count(),0);assert.equal(await locked.locator('script[src="./app.js"]').count(),0)});await missing.close();
+   }finally{await browser.close()}
+  }
+ }finally{await new Promise(resolve=>server.close(resolve));await fs.rm(dir,{recursive:true,force:true})}
+})().catch(error=>{console.error(error);process.exitCode=1});

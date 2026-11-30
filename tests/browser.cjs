@@ -294,6 +294,55 @@ async function downloadJSON(page, action) {
         await p.screenshot({ path: path.join(output, `${name}-design-bank-complete.png`), fullPage: true });
         await c.close();
       });
+      await check(`${name}: Today prioritizes controls and rotates its quote at local midnight`, async () => {
+        const c=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,timezoneId:'America/Denver'}),p=await c.newPage();
+        await p.clock.install({time:new Date('2026-11-29T23:59:50-07:00')});await p.clock.pauseAt(new Date('2026-11-29T23:59:59-07:00'));
+        await ready(p,app);
+        assert.equal(await p.getByRole('heading',{name:'A good day to eat well.',exact:true}).count(),0);
+        assert.ok((await p.locator('.dinner-feature').boundingBox()).y<180,'Dinner should lead the page');
+        const quote=p.locator('.daily-quote'),first=await quote.innerText();
+        assert.equal(await quote.getAttribute('data-daily-quote'),'2026-11-29');
+        assert.ok((await quote.boundingBox()).y>(await p.locator('.dashboard-grid').boundingBox()).y);
+        await p.screenshot({path:path.join(output,name+'-focused-today.png'),fullPage:true});
+        await nav(p,'plan');await nav(p,'today');assert.equal(await quote.innerText(),first);
+        await p.clock.runFor(1100);assert.equal(await quote.getAttribute('data-daily-quote'),'2026-11-30');assert.notEqual(await quote.innerText(),first);
+        const next=await quote.innerText();await p.reload();await p.locator('#nav button').first().waitFor();assert.equal(await quote.innerText(),next);
+        await p.clock.setSystemTime(new Date('2026-12-03T12:00:00-07:00'));await nav(p,'plan');await nav(p,'today');
+        for(const width of [320,390,768]){await p.setViewportSize({width,height:844});await assertLayout(p);assert.ok((await quote.innerText()).includes('James Clear'));}
+        assert.equal(await p.evaluate(()=>localStorage.getItem('in-the-bank:v1')),null);assert.equal(await p.evaluate(()=>localStorage.getItem('in-the-bank:private:v1')),null);
+        await c.close();
+      });
+      await check(`${name}: step selection highlights ingredients; only the separate checkbox completes it`,async()=>{
+        const c=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'}),p=await c.newPage();
+        await p.clock.install({time:new Date('2026-11-29T12:00:00-07:00')});await ready(p,app);await nav(p,'library');await p.locator('[data-a="recipe"][data-id="d0"]').click();
+        const steps=p.locator('.step-select'),checks=p.locator('[data-change="cookstep"]');
+        assert.equal(await p.locator('.step-check:visible').count(),0);
+        await steps.nth(0).tap();assert.equal(await steps.nth(0).getAttribute('aria-pressed'),'true');assert.ok(!await checks.nth(0).isChecked());
+        assert.deepEqual(await p.locator('.cooking-ingredients .is-current').evaluateAll(rows=>rows.map(row=>row.dataset.cookRef)),['ingredient:2','ingredient:3']);
+        await steps.nth(0).tap();assert.equal(await p.locator('.step-check:visible').count(),0);assert.equal(await p.locator('.cooking-ingredients .is-current').count(),0);assert.ok(!await checks.nth(0).isChecked());
+        await steps.nth(0).focus();await steps.nth(0).press('Space');assert.ok(await checks.nth(0).isVisible());await checks.nth(0).press('Space');assert.ok(await checks.nth(0).isChecked());assert.equal(await steps.nth(0).getAttribute('aria-pressed'),'true');
+        await steps.nth(0).tap();assert.ok(!await checks.nth(0).isVisible());assert.ok(await checks.nth(0).isChecked());
+        await steps.nth(1).tap();assert.ok(await checks.nth(0).isChecked());assert.ok(!await checks.nth(1).isChecked());assert.equal(await p.locator('#cook-step-progress').innerText(),'1/3 done');
+        const compact=await p.locator('.cooking-ingredient').first().evaluate(el=>({font:parseFloat(getComputedStyle(el).fontSize),quantity:parseFloat(getComputedStyle(el.querySelector('b')).fontSize),height:el.getBoundingClientRect().height}));
+        assert.ok(compact.font<=14&&compact.quantity<=14&&compact.height>=44,JSON.stringify(compact));
+        await p.screenshot({path:path.join(output,name+'-step-highlight.png')});
+        await p.locator('[data-a="close"]').click();await p.locator('[data-a="recipe"][data-id="padthai"]').click();await p.locator('#variation').selectOption('Shrimp');await p.locator('.step-select').nth(1).tap();
+        assert.deepEqual(await p.locator('.cooking-ingredients .is-current').evaluateAll(rows=>rows.map(row=>row.dataset.cookRef)),['ingredient:0']);assert.ok((await p.locator('.cooking-ingredients .is-current').innerText()).includes('shrimp'));
+        await p.locator('.step-select').nth(2).tap();assert.ok(await p.locator('.cooking-ingredients .component-reference').evaluate(el=>el.classList.contains('is-current')));
+        await p.locator('.cooking-ingredients [data-a="component"]').click();await p.locator('[data-a="cookback"]').click();assert.equal(await p.locator('.step-select').nth(2).getAttribute('aria-pressed'),'true');
+        await p.setViewportSize({width:320,height:844});await p.locator('.ingredient-drawer summary').click();assert.equal(await p.locator('.ingredient-drawer .is-current').count(),5);await assertLayout(p);
+        await p.locator('[data-a="close"]').click();await p.setViewportSize({width:390,height:844});await p.locator('[data-a="recipe"][data-id="frozen"]').click();await p.locator('.step-select').first().tap();assert.ok((await p.locator('#cook-step-context').innerText()).includes('No listed ingredients'));
+        assert.equal(await p.evaluate(()=>localStorage.getItem('in-the-bank:v1')),null);assert.equal(await p.evaluate(()=>localStorage.getItem('in-the-bank:private:v1')),null);
+        await c.close();
+      });
+      await check(`${name}: splitting directions preserves an earlier completed recipe checklist`,async()=>{
+        const c=await browser.newContext({viewport:{width:390,height:844}});
+        await c.addInitScript(()=>localStorage.setItem('in-the-bank:ui:v1',JSON.stringify({cooking:{'padthai||3':{steps:{0:true},ingredients:{0:true}}}})));
+        const p=await c.newPage();await ready(p,app);await nav(p,'library');await p.locator('[data-a="recipe"][data-id="padthai"]').click();
+        assert.equal(await p.locator('#cook-step-progress').innerText(),'4/4 done');assert.equal(await p.locator('.cook-step.done').count(),4);
+        await p.locator('.step-select').first().click();assert.ok(await p.locator('[data-change="cookstep"]').first().isChecked());assert.ok(await p.locator('.cooking-ingredients [data-change="cookingredient"]').first().isChecked());
+        await c.close();
+      });
       await check(`${name}: recipe metadata scrolls away; reading position, checklists and component return persist`, async () => {
         const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
         const p = await c.newPage();
@@ -301,6 +350,7 @@ async function downloadJSON(page, action) {
         await ready(p, app);await nav(p, 'library');
         await p.locator('[data-a="recipe"][data-id="padthai"]').click();
         await p.locator('.cooking-ingredients [data-change="cookingredient"]').first().check();
+        await p.locator('.step-select').first().click();
         await p.locator('[data-change="cookstep"]').first().check();
         const reading = p.locator('.cook-reading');
         const readerPosition = await reading.evaluate(el => {
@@ -316,12 +366,12 @@ async function downloadJSON(page, action) {
             controlsBottom: document.getElementById('variation').getBoundingClientRect().bottom,
             readerTop: reader.top,
             readerHeight: reader.height,
-            ingredientHeight: document.querySelector('.cooking-ingredients').getBoundingClientRect().height
+            ingredientCapacity: parseFloat(getComputedStyle(document.querySelector('.cooking-ingredients')).maxHeight)
           };
         });
         assert.ok(workspace.titleBottom <= workspace.readerTop, 'Title must leave the reading viewport');
         assert.ok(workspace.controlsBottom <= workspace.readerTop, 'Variation controls must leave the reading viewport');
-        assert.ok(workspace.ingredientHeight >= workspace.readerHeight * .85, 'Ingredients should use the available reading space');
+        assert.ok(workspace.ingredientCapacity >= workspace.readerHeight * .85, 'The compact rail can use the full reading height when needed');
         await p.locator('.cooking-ingredients [data-a="component"]').first().click();
         await p.locator('[data-a="cookback"]').click();
         assert.ok(await p.locator('[data-change="cookstep"]').first().isChecked());

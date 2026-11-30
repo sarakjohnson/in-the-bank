@@ -148,6 +148,14 @@
       if (!validImport(output)) throw Error('Household data is invalid; export was stopped');
       return JSON.parse(JSON.stringify(output));
     }
+    function stepReferences(id, index) {
+      const r = getRecipe(id), refs = r.stepIngredients?.[index];
+      if (!Number.isInteger(index) || index < 0 || index >= r.steps.length || !Array.isArray(refs)) throw Error(`Missing step ingredients: ${id} step ${index + 1}`);
+      const components = new Set((r.components || []).map(([component]) => component));
+      if (refs.some(ref => typeof ref === 'number' ? !Number.isInteger(ref) || ref < 0 || ref >= r.ingredients.length : typeof ref !== 'string' || !components.has(ref))) throw Error(`Invalid step ingredients: ${id} step ${index + 1}`);
+      if (new Set(refs).size !== refs.length) throw Error(`Duplicate step ingredient: ${id} step ${index + 1}`);
+      return refs.map(ref => typeof ref === 'number' ? `ingredient:${ref}` : `component:${ref}`);
+    }
     function validateCatalog() {
       if (all.length !== DAYS || dinners.length !== 4 || !dinners.every((w, i) => w.length === [8, 7, 7, 4][i])) throw Error('Invalid dinner schedule');
       all.forEach(getRecipe);
@@ -155,6 +163,10 @@
         if (id !== r.id || !text(r.name, 180) || !positive(r.servings) || !Array.isArray(r.steps) || !r.steps.length || !r.steps.every(s => text(s, 2000))) throw Error(`Invalid recipe: ${id}`);
         if (r.source && !/^https:\/\//.test(r.source)) throw Error(`Invalid source: ${id}`);
         if (!Array.isArray(r.ingredients) || !r.ingredients.every(a => Array.isArray(a) && a.length === 3 && positive(a[0]) && text(a[1], 40) && text(a[2], 180))) throw Error(`Invalid ingredients: ${id}`);
+        if (r.stepIngredients) {
+          if (!Array.isArray(r.stepIngredients) || r.stepIngredients.length !== r.steps.length) throw Error(`Invalid step ingredients: ${id}`);
+          r.steps.forEach((_, index) => stepReferences(id, index));
+        }
         const names = (r.variations || []).map(v => v.name);
         if (new Set(names).size !== names.length) throw Error(`Duplicate variation: ${id}`);
         consolidate(expand(id, r.servings));
@@ -162,7 +174,7 @@
       }
       return true;
     }
-    return { weekDays, defBreakfast, meal, servings, expand, aggregate, validImport, householdSnapshot, validateCatalog };
+    return { weekDays, defBreakfast, meal, servings, expand, aggregate, validImport, householdSnapshot, validateCatalog, stepReferences };
   }
   const api = { createEngine, dayDate, key, todayIndex, whichWeek, bankCount, chunks, consolidate, START, DAYS, OFFSETS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

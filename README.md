@@ -1,6 +1,6 @@
 # In the Bank
 
-A phone-first pescatarian meal-planning and wellness PWA. This v0.2.0-beta.2 continues the supplied v0.1 application: the adopted pastel botanical design, 40 recipes/components and the November 29–December 24, 2026 plan. The app keeps its vanilla HTML/CSS/JavaScript architecture and uses the official Supabase SDK for sign-in and authorized household/private persistence.
+A phone-first pescatarian meal-planning and wellness PWA. This v0.2.0-beta.3-cooking continues the supplied v0.1 application: the adopted pastel botanical design, 40 recipes/components and the November 29–December 24, 2026 plan. The app keeps its vanilla HTML/CSS/JavaScript architecture and uses the official Supabase SDK for sign-in and authorized household/private persistence.
 
 ## Run and validate
 
@@ -34,6 +34,7 @@ On Linux CI, use `npx playwright install --with-deps chromium webkit`. Browser t
 - `auth.js`, `sync.js`, `state.js`: public sign-in gate, authenticated loading, versioned offline queues and shared/private validation/defaults.
 - `supabase/`: household/private schema, RLS and reversible synthetic authorization checks.
 - `style.css`: the adopted design kit’s palette, locally bundled Plus Jakarta Sans, floating dock, scrolling recipe page/ingredient drawer and accessible mobile controls.
+- `quotes.js`: 30 attributed habit quotations, selected by local calendar date and available offline; see `docs/QUOTES.md`.
 - `artworks.js` and `assets/artworks/`: seven verified public-domain paintings for the date-by-date mosaic, with credits, rights metadata and at least two palette matches each.
 - `sw.js`: public-shell offline cache isolated to the installation path; user-accepted updates.
 - `scripts/`: an explicit public-file build and preview server. `dist/` is generated and ignored.
@@ -59,7 +60,7 @@ The manifest has relative start/scope URLs, standalone display and 192/512px ico
 
 ## Adopted design and painting mosaic
 
-The app follows `design/` and [the design system](docs/DESIGN_SYSTEM.md): Today / Plan / Cook / Shop / Bank navigation, pastel cards, a local font and a painting mosaic. Cook mode scrolls its title and controls away, leaving a large reading area beside an independently scrollable ingredient rail and supports an ingredient drawer, component return and device-local checklists. These checkmarks do not consume inventory. Recipes and Weekly Cookup live under Cook.
+The app follows `design/` and [the design system](docs/DESIGN_SYSTEM.md): Today / Plan / Cook / Shop / Bank navigation, pastel cards, a local font and a painting mosaic. Today puts its interactive cards first and shows a daily habit quote below them. Cook mode scrolls its title and controls away beside a compact ingredient rail/drawer. Selecting a step highlights its ingredients and reveals a separate completion checkbox; only that checkbox marks it done. Component return, checklists, selection and reading positions are kept on the device. These checkmarks do not consume inventory. Recipes and Weekly Cookup live under Cook.
 
 Painting choice and cooking checklists/positions use a per-user UI key, separate from shared household and private wellness exports. Each completed date reveals its own tile; changing paintings preserves progress. The seven original-color paintings are cached for offline use. Read [artwork provenance and selection](docs/ARTWORK.md) and run `npm run test:artwork` to verify actual pixels against the two-color criterion. The full reference kit remains outside the public build, except its reviewed font/token/icon assets; `private-reference/` was not copied or published.
 

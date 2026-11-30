@@ -25,9 +25,11 @@ The logo and install icon use the guide's four pastel tiles. Keep line icons vis
 
 ## Surfaces and navigation
 
-Today prioritizes dinner, tomorrow's actual planned lunch, Cookup, groceries and reflection. Its periwinkle meal card, sea-glass prep shortcut, white grocery shortcut and blush check-in card use real planner state. The floating dock is Today / Plan / Cook / Shop / Bank. Recipes and Weekly Cookup share the Cook destination. Plan retains date navigation, meal exceptions, portions and neutral calendar cards. Shared grocery lists remain compact and white.
+Today prioritizes dinner, tomorrow's actual planned lunch, Cookup, groceries and reflection. Its periwinkle meal card, sea-glass prep shortcut, white grocery shortcut and blush check-in card use real planner state. Following the user's correction, it has a compact date label, no large greeting, and a quiet 14px daily habit quotation below the interactive controls. The floating dock is Today / Plan / Cook / Shop / Bank. Recipes and Weekly Cookup share the Cook destination. Plan retains date navigation, meal exceptions, portions and neutral calendar cards. Shared grocery lists remain compact and white.
 
-Following the user's November 29 correction, Cook mode lets its title and controls scroll away. The reading area can use the remaining screen below a compact back/close bar. Instructions scroll with the recipe page, alongside a sticky ingredient rail, approximately 38/62 on phones and 35/65 on wider screens. A narrow-screen ingredient drawer and an explicit drawer option provide an alternative when more reading space is useful. Component recipes can be opened and returned from without dropping the parent checklist or pane positions. Checkmarks are a device-local cooking aid, not stock consumption.
+Following the user's November 29 corrections, Cook mode lets its title and controls scroll away. Instructions use the remaining screen beside a sticky ingredient rail, approximately 34/66 on phones and 30/70 on wider screens. Ingredient names/quantities use 13–14px type and compact spacing, with 44px row labels; the checkbox shares the quantity line so names retain the row's width. A narrow-screen ingredient drawer and an explicit drawer option provide more reading space.
+
+Step selection uses an ink outline and sea-glass highlights on the corresponding ingredients/components. It reveals a distinct completion checkbox. Completed steps use the sea-glass surface and a Done label; selection and completion never depend on color alone. Component navigation preserves parent selection, checklist and pane positions. Checkmarks are a device-local cooking aid, not stock consumption.
 
 ## Painting mosaic
 
@@ -37,6 +39,6 @@ The painting chooser preserves earned tiles and stores only the artwork preferen
 
 ## Scope boundaries
 
-The guide's inventory batches, freshness dates, time-saved estimates and prep-aware instructions are conceptual AC-11/v0.4 work. This release does not show fictional inventory, infer readiness from a checked prep task or claim household synchronization. The neutral component links open actual recipes. Completing a cooking checklist never deducts ingredients or prepared stock.
+The guide's inventory batches, freshness dates, time-saved estimates and prep-aware instructions are conceptual AC-11/v0.4 work. This release does not show fictional inventory or infer readiness from a checked prep task. Household synchronization is described in `AUTHENTICATION.md`. Component links open actual recipes. Completing a cooking checklist never deducts ingredients or prepared stock.
 
 The third-party image in the supplied kit's `private-reference/` was not copied into this checkout. The build publishes only reviewed font/token/icon assets and the verified museum paintings; the remaining design kit is reference documentation.

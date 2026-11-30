@@ -1,5 +1,19 @@
 # Validation evidence
 
+## Cooking and Today follow-up
+
+Validated on the isolated `codex/cooking-focus-ui` branch as `0.2.0-beta.3-cooking`, based on the previously deployed beta.2. Concurrent completion-driven plan work in the shared checkout was preserved separately.
+
+- `npm test`: 34 tests pass, including explicit ingredient/component references for every step in all 40 recipes, invalid-reference rejection, 30 unique attributed quotes, deterministic daily cycling, local/UTC midnight separation and daylight-saving transitions.
+- `npm run build`: public allowlist and worker assets now include `quotes.js`; 28 public URLs are cached. No quote API or new dependency is used.
+- `npm run test:browser`: 54 scenario groups pass (38 core, 16 authentication) across Chromium and WebKit. Tests exercise first tap/keyboard selection without completion, second-tap deselection, separate completion/undo state, exact ingredient highlights, protein variations, component return, drawer highlighting, zero-ingredient steps and older checklist migration. Library-only previews leave household/private records untouched.
+- At 390px, Today’s dinner card begins within the first 180px, and the old greeting is absent. Quotes follow the controls, remain stable that day, update at local midnight without a reload, and stay consistent after reload/navigation. Long quotations fit at 320, 390 and 768px.
+- Ingredient text/quantities are 13–14px with row targets of at least 44px. Both engines retain the metadata-scroll-away behavior and full-height reading capacity. Synthetic screenshots in `test-results/` were visually reviewed.
+
+Splitting the 15 single-paragraph recipes preserves the original directions word for word when joined, including temperatures, timing and attribution. Previously completed full-paragraph checklists become all corresponding actions complete. No household persistence schema or prepared-inventory behavior changes in this branch.
+
+## Previously deployed beta.2 evidence
+
 Validated November 29, 2026 for v0.2.0-beta.2. This beta retains the adopted botanical UI and recipe engine, adding Supabase sign-in and separate household/private server snapshots. The v0.1.3 cooking workspace fix remains in place.
 
 ## Automated results

@@ -79,3 +79,30 @@ dialog{width:min(calc(100% - 20px),600px);max-height:92dvh;margin:auto;border:0;
 select{appearance:none;-webkit-appearance:none;padding-right:38px;background-image:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"%3E%3Cpath d="m4 6 4 4 4-4" fill="none" stroke="%23131313" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/%3E%3C/svg%3E');background-repeat:no-repeat;background-position:right 14px center;background-size:16px}
 
 .auth-card{max-width:520px;margin:24px auto}.auth-card h3{font-size:26px;font-weight:500}.auth-options{display:flex;flex-wrap:wrap;justify-content:space-between;margin:12px 0}.auth-card input{margin-bottom:4px}.auth-card #auth-message{margin-top:16px;min-height:20px}.signed-out nav{display:none}.signed-out #settings{display:none}.signed-out main{padding-bottom:32px}
+
+/* Keep the dashboard controls first and the ingredient rail compact. */
+.today-heading{padding:12px 0 0}.today-heading+.dinner-feature{margin-top:12px}
+.daily-quote{margin:24px 4px 8px;padding-top:20px;border-top:1px solid var(--line)}
+.daily-quote blockquote{margin:0}.daily-quote p{margin:0;font-size:14px;line-height:1.65;color:var(--muted)}
+.daily-quote figcaption{margin-top:10px;font-size:12px;line-height:1.5}.daily-quote a{display:inline-block;padding:10px 0;min-height:44px}
+.cooking-layout{grid-template-columns:minmax(0,34fr) minmax(0,66fr)}
+.cooking-ingredients{padding:10px 8px}.cooking-ingredients>h3{font-size:14px}
+.cooking-ingredient{position:relative;display:block;font-size:13px;line-height:1.4;padding:8px 5px;min-height:44px;gap:6px}
+.cooking-ingredient b,.ingredient-drawer .cooking-ingredient b{font-size:13px;margin-bottom:2px;font-weight:600;padding-left:22px;min-height:18px}
+.cooking-ingredient input,.ingredient-drawer .cooking-ingredient input{position:absolute;left:5px;top:10px;width:16px;height:16px;margin:0}
+.ingredient-drawer .cooking-ingredient,.cook-modal.use-drawer .ingredient-drawer .cooking-ingredient{font-size:13px;gap:8px}
+.component-reference{padding:8px;gap:4px}.component-reference .line-icon{width:17px;height:17px}
+.component-reference .small{font-size:11px}.component-reference .recipeLink{font-size:13px}
+.cooking-ingredient.is-current,.component-reference.is-current{background:var(--itb-sea-glass);border-radius:10px;box-shadow:inset 3px 0 var(--itb-soft-olive)}
+.cooking-hint{margin:0 0 12px;line-height:1.5}
+.cook-step{padding:0;overflow:hidden}.cook-step.is-selected{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.step-select{display:block;width:100%;padding:16px 14px;text-align:left;background:transparent;color:var(--ink);border-radius:22px;font-weight:400}
+.step-select .step-number{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.step-text{display:block;font-size:16px;line-height:1.6;overflow-wrap:anywhere;margin-top:8px}
+.step-done{font-size:10px;font-weight:600;letter-spacing:0;text-transform:none}
+.cook-step.done .step-text{text-decoration:line-through;color:var(--muted)}
+.step-check{padding:4px 14px 12px;margin:0;min-height:48px;font-size:12px;cursor:pointer}
+.step-check[hidden],.step-done[hidden],[data-step-use][hidden]{display:none}
+.step-select:focus-visible{outline-offset:-4px}.step-select,.step-check{-webkit-tap-highlight-color:transparent}
+@media(min-width:600px){.cooking-layout{grid-template-columns:minmax(0,30fr) minmax(0,70fr)}.cooking-ingredients{padding:12px}.cooking-ingredient{font-size:14px}.cooking-ingredient b{font-size:14px}.step-select{padding:20px}.step-text{font-size:17px}.step-check{padding:4px 20px 16px}}
+@media(max-width:360px){.cooking-layout{display:block}}

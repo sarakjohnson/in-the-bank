@@ -4,6 +4,27 @@ const B = require('../engine');
 const { recipes, dinners, household } = require('./helpers.cjs');
 const engine = B.createEngine(recipes, dinners);
 
+test('every cooking step has valid explicit references and all listed ingredients/components are covered',()=>{
+ for(const recipe of Object.values(recipes)){
+  assert.equal(recipe.stepIngredients.length,recipe.steps.length,recipe.id);
+  const refs=new Set(recipe.steps.flatMap((_,index)=>engine.stepReferences(recipe.id,index)));
+  recipe.ingredients.forEach((_,index)=>assert.ok(refs.has('ingredient:'+index),recipe.id+' ingredient '+index));
+  (recipe.components||[]).forEach(([id])=>assert.ok(refs.has('component:'+id),recipe.id+' component '+id));
+ }
+ assert.deepEqual(engine.stepReferences('d0',0),['ingredient:2','ingredient:3']);
+ assert.deepEqual(engine.stepReferences('padthai',1),['ingredient:0']);
+ assert.ok(engine.stepReferences('padthai',2).includes('component:sunshine'));
+ assert.deepEqual(engine.stepReferences('frozen',0),[]);
+});
+test('invalid or ambiguous step references fail before highlighting unrelated ingredients',()=>{
+ for(const refs of [[99],[-1],[0.5],[0,0],['unknown-component'],[null]]){
+  const broken=structuredClone(recipes);broken.d0.stepIngredients[0]=refs;
+  assert.throws(()=>B.createEngine(broken,dinners).validateCatalog(),/step ingredient/);
+ }
+ assert.throws(()=>engine.stepReferences('d0',-1),/step ingredient/);
+ assert.throws(()=>engine.stepReferences('d0',3),/step ingredient/);
+});
+
 test('all 40 supplied recipes, variations, component references and 26 dates validate', () => {
   assert.equal(Object.keys(recipes).length, 40);
   assert.equal(engine.validateCatalog(), true);

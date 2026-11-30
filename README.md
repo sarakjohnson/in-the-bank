@@ -1,6 +1,6 @@
 # In the Bank
 
-A phone-first pescatarian meal-planning and wellness PWA. This v0.2.0-beta.3-cooking continues the supplied v0.1 application: the adopted pastel botanical design, 40 recipes/components and the November 29–December 24, 2026 plan. The app keeps its vanilla HTML/CSS/JavaScript architecture and uses the official Supabase SDK for sign-in and authorized household/private persistence.
+A phone-first pescatarian meal-planning and wellness PWA. This v0.2.0-beta.4-cooking continues the supplied v0.1 application: the adopted pastel botanical design, 40 recipes/components and the November 29–December 24, 2026 plan. The app keeps its vanilla HTML/CSS/JavaScript architecture and uses the official Supabase SDK for sign-in and authorized household/private persistence.
 
 ## Run and validate
 

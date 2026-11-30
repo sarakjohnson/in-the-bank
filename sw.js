@@ -1,7 +1,7 @@
 'use strict';
 // Include scope: Pages applications on the same origin must not share caches.
 const PREFIX = `in-the-bank:${self.registration.scope}:`;
-const CACHE = `${PREFIX}v0.2.0-beta.3-cooking`;
+const CACHE = `${PREFIX}v0.2.0-beta.4-cooking`;
 const ASSETS = ["./","./auth.js","./state.js","./sync.js","./quotes.js","./config.js","./vendor/supabase.js","./vendor/SUPABASE_LICENSE.txt","./index.html","./style.css","./data.js","./engine.js","./app.js","./artworks.js","./manifest.webmanifest","./icon-192.png","./icon-512.png","./design/app-icon.svg","./design/tokens/design-tokens.css","./design/fonts/PlusJakartaSans-Variable.ttf","./design/fonts/OFL.txt","./assets/artworks/aic-16568.jpg","./assets/artworks/aic-14620.jpg","./assets/artworks/aic-64818.jpg","./assets/artworks/aic-28560.jpg","./assets/artworks/aic-153798.jpg","./assets/artworks/aic-14655.jpg","./assets/artworks/aic-111436.jpg"];
 const shellURLs = new Set(ASSETS.map(path => new URL(path, self.registration.scope).href));
 self.addEventListener('install', event => {

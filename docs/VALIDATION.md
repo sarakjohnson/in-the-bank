@@ -1,5 +1,14 @@
 # Validation evidence
 
+## Approved cooking layouts
+
+Validated on the isolated `codex/cooking-focus-ui` branch as `0.2.0-beta.4-cooking`. The user selected Matching panels for the split view and Ingredients above for the drawer. The shared checkout's concurrent plan work remains separate.
+
+- `npm test`: all 34 tests pass. `npm run build` passes with the public allowlist unchanged and a new shell cache version.
+- `npm run test:browser`: all 54 scenario groups pass across Chromium and WebKit. The selected unfinished step and ingredient tiles have the same green background, with no ingredient stripe; completed steps have a different muted background and no strikethrough. Completing a step clears selection and highlights. Keyboard focus returns to the step selector, and completion can be explicitly undone.
+- Nonadjacent ingredient references highlight without changing recipe order. The drawer opens into two columns above full-width directions, with components spanning both columns; its open/closed state survives closing/reopening the recipe. Both layouts retain exact variation/component highlights and saved reading positions. Existing completed-step migration still passes, and library cooking changes leave household/wellness stores untouched.
+- All weeks/tabs fit at 320, 375, 390, 430 and 768px. Synthetic split/drawer screenshots were visually reviewed. Local offline reopening, scoped worker updates, root/project-path installability and authentication regressions pass. Physical iPhone installation remains a separate manual check.
+
 ## Cooking and Today follow-up
 
 Validated on the isolated `codex/cooking-focus-ui` branch as `0.2.0-beta.3-cooking`, based on the previously deployed beta.2. Concurrent completion-driven plan work in the shared checkout was preserved separately.

@@ -316,13 +316,23 @@ async function downloadJSON(page, action) {
         const c=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'}),p=await c.newPage();
         await p.clock.install({time:new Date('2026-11-29T12:00:00-07:00')});await ready(p,app);await nav(p,'library');await p.locator('[data-a="recipe"][data-id="d0"]').click();
         const steps=p.locator('.step-select'),checks=p.locator('[data-change="cookstep"]');
+        const ingredientOrder=await p.locator('.cooking-ingredients [data-cook-ref]').evaluateAll(rows=>rows.map(row=>row.dataset.cookRef));
         assert.equal(await p.locator('.step-check:visible').count(),0);
         await steps.nth(0).tap();assert.equal(await steps.nth(0).getAttribute('aria-pressed'),'true');assert.ok(!await checks.nth(0).isChecked());
         assert.deepEqual(await p.locator('.cooking-ingredients .is-current').evaluateAll(rows=>rows.map(row=>row.dataset.cookRef)),['ingredient:2','ingredient:3']);
+        const selected=await p.locator('.cook-step.is-selected').evaluate(el=>getComputedStyle(el).backgroundColor);
+        assert.equal(await p.locator('.cooking-ingredients .is-current').first().evaluate(el=>getComputedStyle(el).backgroundColor),selected);
+        assert.equal(await p.locator('.cooking-ingredients .is-current').first().evaluate(el=>getComputedStyle(el).boxShadow),'none');
         await steps.nth(0).tap();assert.equal(await p.locator('.step-check:visible').count(),0);assert.equal(await p.locator('.cooking-ingredients .is-current').count(),0);assert.ok(!await checks.nth(0).isChecked());
-        await steps.nth(0).focus();await steps.nth(0).press('Space');assert.ok(await checks.nth(0).isVisible());await checks.nth(0).press('Space');assert.ok(await checks.nth(0).isChecked());assert.equal(await steps.nth(0).getAttribute('aria-pressed'),'true');
-        await steps.nth(0).tap();assert.ok(!await checks.nth(0).isVisible());assert.ok(await checks.nth(0).isChecked());
+        await steps.nth(0).focus();await steps.nth(0).press('Space');assert.ok(await checks.nth(0).isVisible());await checks.nth(0).press('Space');assert.ok(await checks.nth(0).isChecked());assert.equal(await steps.nth(0).getAttribute('aria-pressed'),'false');
+        assert.ok(!await checks.nth(0).isVisible());assert.equal(await p.locator('.is-current').count(),0);assert.ok(await steps.nth(0).evaluate(el=>document.activeElement===el));
+        assert.notEqual(await p.locator('.cook-step.done').first().evaluate(el=>getComputedStyle(el).backgroundColor),selected);
+        assert.equal(await p.locator('.cook-step.done .step-text').first().evaluate(el=>getComputedStyle(el).textDecorationLine),'none');
+        await steps.nth(0).tap();assert.ok(await checks.nth(0).isChecked());assert.equal(await p.locator('.is-current').count(),0);
+        await checks.nth(0).uncheck();assert.equal(await steps.nth(0).getAttribute('aria-pressed'),'true');assert.equal(await p.locator('.cook-step.is-selected').count(),1);await checks.nth(0).check();
         await steps.nth(1).tap();assert.ok(await checks.nth(0).isChecked());assert.ok(!await checks.nth(1).isChecked());assert.equal(await p.locator('#cook-step-progress').innerText(),'1/3 done');
+        assert.deepEqual(await p.locator('.cooking-ingredients .is-current').evaluateAll(rows=>rows.map(row=>row.dataset.cookRef)),['ingredient:0','ingredient:1','ingredient:4']);
+        assert.deepEqual(await p.locator('.cooking-ingredients [data-cook-ref]').evaluateAll(rows=>rows.map(row=>row.dataset.cookRef)),ingredientOrder);
         const compact=await p.locator('.cooking-ingredient').first().evaluate(el=>({font:parseFloat(getComputedStyle(el).fontSize),quantity:parseFloat(getComputedStyle(el.querySelector('b')).fontSize),height:el.getBoundingClientRect().height}));
         assert.ok(compact.font<=14&&compact.quantity<=14&&compact.height>=44,JSON.stringify(compact));
         await p.screenshot({path:path.join(output,name+'-step-highlight.png')});
@@ -330,7 +340,7 @@ async function downloadJSON(page, action) {
         assert.deepEqual(await p.locator('.cooking-ingredients .is-current').evaluateAll(rows=>rows.map(row=>row.dataset.cookRef)),['ingredient:0']);assert.ok((await p.locator('.cooking-ingredients .is-current').innerText()).includes('shrimp'));
         await p.locator('.step-select').nth(2).tap();assert.ok(await p.locator('.cooking-ingredients .component-reference').evaluate(el=>el.classList.contains('is-current')));
         await p.locator('.cooking-ingredients [data-a="component"]').click();await p.locator('[data-a="cookback"]').click();assert.equal(await p.locator('.step-select').nth(2).getAttribute('aria-pressed'),'true');
-        await p.setViewportSize({width:320,height:844});await p.locator('.ingredient-drawer summary').click();assert.equal(await p.locator('.ingredient-drawer .is-current').count(),5);await assertLayout(p);
+        await p.setViewportSize({width:320,height:844});assert.ok(await p.locator('.ingredient-drawer').getAttribute('open')!==null);assert.equal(await p.locator('.ingredient-drawer .is-current').count(),5);await assertLayout(p);
         await p.locator('[data-a="close"]').click();await p.setViewportSize({width:390,height:844});await p.locator('[data-a="recipe"][data-id="frozen"]').click();await p.locator('.step-select').first().tap();assert.ok((await p.locator('#cook-step-context').innerText()).includes('No listed ingredients'));
         assert.equal(await p.evaluate(()=>localStorage.getItem('in-the-bank:v1')),null);assert.equal(await p.evaluate(()=>localStorage.getItem('in-the-bank:private:v1')),null);
         await c.close();
@@ -340,7 +350,8 @@ async function downloadJSON(page, action) {
         await c.addInitScript(()=>localStorage.setItem('in-the-bank:ui:v1',JSON.stringify({cooking:{'padthai||3':{steps:{0:true},ingredients:{0:true}}}})));
         const p=await c.newPage();await ready(p,app);await nav(p,'library');await p.locator('[data-a="recipe"][data-id="padthai"]').click();
         assert.equal(await p.locator('#cook-step-progress').innerText(),'4/4 done');assert.equal(await p.locator('.cook-step.done').count(),4);
-        await p.locator('.step-select').first().click();assert.ok(await p.locator('[data-change="cookstep"]').first().isChecked());assert.ok(await p.locator('.cooking-ingredients [data-change="cookingredient"]').first().isChecked());
+        await p.locator('.step-select').first().click();assert.ok(await p.locator('[data-change="cookstep"]').first().isChecked());assert.equal(await p.locator('.cooking-ingredient input').count(),0);assert.equal(await p.locator('.is-current').count(),0);
+        assert.ok(await p.evaluate(()=>JSON.parse(localStorage.getItem('in-the-bank:ui:v1')).cooking['padthai||3'].ingredients[0]));
         await c.close();
       });
       await check(`${name}: recipe metadata scrolls away; reading position, checklists and component return persist`, async () => {
@@ -349,9 +360,9 @@ async function downloadJSON(page, action) {
         await p.clock.install({ time: new Date('2026-11-29T12:00:00-07:00') });
         await ready(p, app);await nav(p, 'library');
         await p.locator('[data-a="recipe"][data-id="padthai"]').click();
-        await p.locator('.cooking-ingredients [data-change="cookingredient"]').first().check();
         await p.locator('.step-select').first().click();
         await p.locator('[data-change="cookstep"]').first().check();
+        await p.locator('.step-select').nth(2).click();
         const reading = p.locator('.cook-reading');
         const readerPosition = await reading.evaluate(el => {
           const layout = el.querySelector('.cooking-layout');
@@ -375,7 +386,7 @@ async function downloadJSON(page, action) {
         await p.locator('.cooking-ingredients [data-a="component"]').first().click();
         await p.locator('[data-a="cookback"]').click();
         assert.ok(await p.locator('[data-change="cookstep"]').first().isChecked());
-        assert.ok(await p.locator('.cooking-ingredients [data-change="cookingredient"]').first().isChecked());
+        assert.equal(await p.locator('.step-select').nth(2).getAttribute('aria-pressed'),'true');
         assert.ok(Math.abs(await reading.evaluate(el => el.scrollTop) - readerPosition) <= 1, 'Returning from a component restores the recipe page');
         await p.locator('[data-a="close"]').click();
         assert.equal(await p.evaluate(() => localStorage.getItem('in-the-bank:v1')), null);
@@ -384,6 +395,14 @@ async function downloadJSON(page, action) {
         assert.ok(await p.locator('[data-change="cookstep"]').first().isChecked());
         await p.locator('[data-a="cooklayout"]').click();
         assert.ok(await p.locator('.cooking-ingredients').isHidden());
+        assert.ok(await p.locator('.ingredient-drawer').evaluate(el=>el.open));
+        const drawerRows=await p.locator('.ingredient-drawer .cooking-ingredient').evaluateAll(els=>els.slice(0,2).map(el=>({x:el.getBoundingClientRect().x,y:el.getBoundingClientRect().y,w:el.getBoundingClientRect().width})));
+        assert.ok(Math.abs(drawerRows[0].y-drawerRows[1].y)<1&&drawerRows[1].x>drawerRows[0].x);
+        assert.equal(await p.locator('.ingredient-drawer .is-current').count(),5);
+        assert.ok((await p.locator('.cooking-directions').boundingBox()).width>drawerRows[0].w*1.9);
+        await p.locator('.ingredient-drawer summary').click();await p.locator('[data-a="close"]').click();await p.locator('[data-a="recipe"][data-id="padthai"]').click();
+        assert.ok(await p.locator('#modal').evaluate(el=>el.classList.contains('use-drawer')));assert.ok(!await p.locator('.ingredient-drawer').evaluate(el=>el.open));
+        await p.locator('.ingredient-drawer summary').click();
         await p.locator('[data-a="cooklayout"]').click();
         assert.ok(await p.locator('.cooking-ingredients').isVisible());
         await reading.evaluate(el => {
@@ -393,8 +412,8 @@ async function downloadJSON(page, action) {
         await p.screenshot({ path: path.join(output, `${name}-design-cook.png`) });
         await p.setViewportSize({ width: 320, height: 844 });
         assert.ok(await p.locator('.cooking-ingredients').isHidden());
-        await p.locator('.ingredient-drawer summary').click();
-        assert.ok(await p.locator('.ingredient-drawer [data-change="cookingredient"]').first().isChecked());
+        assert.ok(await p.locator('.ingredient-drawer').evaluate(el=>el.open));
+        assert.equal(await p.locator('.ingredient-drawer .is-current').count(),5);
         await assertLayout(p);
         await p.screenshot({ path: path.join(output, `${name}-design-drawer.png`) });
         await c.close();

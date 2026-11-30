@@ -26,3 +26,7 @@ design/private-reference/
 # Generated browser configuration and SDK bundle
 config.js
 vendor/
+
+# Supabase CLI local cache/link state
+supabase/.temp/
+supabase/.branches/

@@ -7,6 +7,8 @@ const {chromium,webkit}=require('playwright');
 const {build}=require('../scripts/build.cjs');
 const {createServer}=require('../scripts/serve.cjs');
 const output=path.resolve(__dirname,'../test-results');
+const cacheVersion=require('node:fs').readFileSync(path.resolve(__dirname,'../sw.js'),'utf8').match(/const CACHE = `\$\{PREFIX\}([^`]+)`;/)[1];
+let legacyValidator=false,workerSuffix='';
 // Replace only the SDK transport, never auth.js, app.js or sync.js. No live
 // accounts, credentials or emails are created/sent by browser tests.
 const sdkFixture=`
@@ -48,7 +50,12 @@ const check=async(name,fn)=>{await fn();console.log('PASS '+name)};
 const signIn=async page=>{await page.locator('#auth-email').fill('synthetic@example.invalid');await page.locator('#auth-password').fill('synthetic-password');await page.locator('#auth-submit').click();await page.locator('#nav button').first().waitFor()};
 (async()=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'bank-auth-'));
- const server=createServer(build(dir,{config:{url:'https://synthetic.supabase.co',publishableKey:'sb_publishable_synthetic'}}), (file,bytes)=>file==='vendor/supabase.js'?Buffer.from(sdkFixture):bytes);
+ const server=createServer(build(dir,{config:{url:'https://synthetic.supabase.co',publishableKey:'sb_publishable_synthetic'}}), (file,bytes)=>{
+  if(file==='vendor/supabase.js')return Buffer.from(sdkFixture);
+  if(file==='engine.js'&&legacyValidator)return Buffer.from(bytes.toString().replace('![1, 2, 3].includes(s.version)','![1].includes(s.version)'));
+  if(file==='sw.js'&&workerSuffix)return Buffer.from(bytes.toString().replace(cacheVersion,cacheVersion+workerSuffix));
+  return bytes;
+ });
  try{
   await fs.mkdir(output,{recursive:true});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const port=server.address().port,url='http://127.0.0.1:'+port+'/in-the-bank/';
   for(const [name,type] of [['chromium',chromium],['webkit',webkit]]){
@@ -103,6 +110,45 @@ const signIn=async page=>{await page.locator('#auth-email').fill('synthetic@exam
      await page.evaluate(()=>localStorage.setItem('fixture:user','cccccccc-cccc-4ccc-8ccc-cccccccccccc'));await signIn(page);assert.deepEqual(await page.evaluate(()=>BankCloud.store.parts.wellness.data.journal),{});assert.ok((await page.evaluate(()=>BankCloud.keys.wellness)).includes('cccccccc'));assert.deepEqual(errors,[]);
     });
     await context.close();
+    await check(name+': sign-in offers a shell update when a cached validator rejects newer household data',async()=>{
+     const {household,recipes,dinners}=require('./helpers.cjs');
+     const shared=require('../engine.js').createEngine(recipes,dinners).setShoppingStatus(household(),0,'done');
+     const pending=JSON.stringify({household:{data:{...shared,dinner:5},revision:0,dirty:true},wellness:{data:{bank:{},journal:{'2026-11-29':{Notes:'Synthetic pending private note'}},experiments:[]},revision:0,dirty:true}});
+     for(const pathname of ['/','/in-the-bank/']){
+      legacyValidator=true;workerSuffix='-legacy-login';
+      const c=await browser.newContext({viewport:{width:320,height:844},isMobile:true,hasTouch:true});
+      try{
+       await c.addInitScript(({shared,pending})=>{
+        if(localStorage.getItem('fixture:seeded'))return;
+        localStorage.setItem('fixture:seeded','yes');
+        localStorage.setItem('fixture:server:household:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',JSON.stringify({data:shared,revision:1}));
+        localStorage.setItem('in-the-bank:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb:pending',pending);
+        localStorage.setItem('in-the-bank:private:v1','synthetic legacy backup');
+       },{shared,pending});
+       const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
+       await p.goto('http://127.0.0.1:'+port+pathname);
+       await p.locator('#auth-email').fill('synthetic@example.invalid');await p.locator('#auth-password').fill('synthetic-password');await p.locator('#auth-submit').click();
+       await p.getByText('The server returned an invalid household record. Existing local data has been kept.',{exact:true}).waitFor();
+       assert.equal(await p.locator('#nav button').count(),0);
+       await p.evaluate(()=>navigator.serviceWorker.ready);await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
+       await p.reload();await p.getByText('The server returned an invalid household record. Existing local data has been kept.',{exact:true}).waitFor();
+       assert.equal(await p.evaluate(()=>localStorage.getItem('in-the-bank:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb:pending')),pending);
+       legacyValidator=false;workerSuffix='-login-fixed';
+       await p.evaluate(async()=>{const r=await navigator.serviceWorker.ready;await r.update()});
+       const update=p.getByRole('link',{name:'reload to update',exact:true});await update.waitFor();
+       assert.ok((await update.boundingBox()).height>=44);
+       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+       await update.focus();await p.screenshot({path:path.join(output,name+'-login-update'+(pathname==='/'?'-root':'')+'.png')});
+       await update.press('Enter');await p.locator('#nav button').first().waitFor();
+       assert.equal(await p.evaluate(()=>BankCloud.store.parts.household.data.version),3);
+       assert.equal(await p.evaluate(()=>BankCloud.store.parts.household.data.dinner),5);
+       assert.equal(await p.evaluate(()=>BankCloud.store.conflicts.household),true);
+       assert.equal(await p.evaluate(()=>BankCloud.store.parts.wellness.data.journal['2026-11-29'].Notes),'Synthetic pending private note');
+       assert.equal(await p.evaluate(()=>localStorage.getItem('in-the-bank:private:v1')),'synthetic legacy backup');
+       assert.deepEqual(errors,[]);
+      }finally{legacyValidator=false;workerSuffix='';await c.close()}
+     }
+    });
     await check(name+': shared completion and shopping refresh while private banking stays separate',async()=>{
      const c=await browser.newContext({viewport:{width:320,height:844},isMobile:true,hasTouch:true});
      try{

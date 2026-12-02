@@ -1,5 +1,13 @@
 # Validation evidence
 
+## December 1 cached-login recovery
+
+Read-only hosted checks found a v3 household accepted by the current server validator, a safe numeric revision, the expected field whitelist and valid pantry/portion/shopping field types. The public Pages `engine.js` matched the current local v1/v2/v3 reader. A historical v1-only engine rejected a synthetic v3 shopping snapshot that the current engine accepted. The reported previously used browser is consistent with a stale cached shell; its actual cache and successful recovery were not observed. No household/private snapshot was exported, no production records were changed, and no migration is required.
+
+Worker registration/update/error handling now runs in the public `pwa.js` entry point before authentication. Auth transitions retain shell notices. `npm test` passed all 50 tests, `npm run build` succeeded, and `npm run test:browser` passed all 72 Chromium/WebKit groups. The new authenticated regression runs at both `/` and `/in-the-bank/` at 320px: a cached v1-only reader displays the exact invalid-household error; its update link remains visible and keyboard operable; accepting a compatible shell opens the app, preserves dirty household/private edits and legacy backups, and retains the expected household revision conflict. It reports no page errors or horizontal overflow. Existing all-weeks/five-tabs, offline/reconnect, authorization denial, public-cache isolation and failed worker-install checks also pass.
+
+Synthetic login-update screenshots were visually reviewed. Browser tests required localhost permissions outside the filesystem sandbox. This is local verification with the synthetic SDK transport, not a live account sign-in, physical iPhone result, two-person acceptance or Pages publication.
+
 ## Hosted completion and shopping sync fix — November 30, 2026
 
 After the separate recipe-database update finished, `git pull --ff-only origin main` confirmed this checkout was current. Before the fix, a synthetic live query confirmed the server accepted v1 but rejected v2/v3 household snapshots, matching PostgREST check-constraint errors (`23514`) in the logs.

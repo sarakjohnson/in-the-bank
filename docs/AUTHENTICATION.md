@@ -61,6 +61,16 @@ Anonymous users have no application table privileges and cannot bootstrap accoun
 
 The database whitelists snapshot fields/types and limits each record to 1 MiB. The recipe engine additionally validates specific recipe IDs, dates, variations and nested content before applying client data. Household export always projects the shared whitelist. Server revisions must advance by exactly one; writes include the expected previous revision, preventing silent replacement of another device's update.
 
+## Sign-in blocked by an older cached app
+
+The message **“The server returned an invalid household record. Existing local data has been kept.”** is raised by `sync.js` after authentication and bootstrap, before any household/private device snapshots are replaced. An older v1-only client rejects a valid v2/v3 household after another device saves completion or shopping status. The December 1 investigation confirmed that the hosted household uses v3, the server accepts it, its field/type checks pass, and the current public `engine.js` matches the local compatible reader. Synthetic data reproduces rejection by the historical reader and acceptance by the current reader. This supports a stale client diagnosis for a previously used browser; the affected browser's own cache was not inspected.
+
+Previously, worker registration and the update prompt lived in `app.js`, which loads only after household validation. A stale reader could therefore block access to its own update controls. `pwa.js` now handles public-shell registration, update notices and failures before sign-in, and the auth screen preserves those notices. The separate modern mobile-app meta tag addresses the console deprecation warning; it does not affect authentication.
+
+**Persistence review: no database migration is needed.** Snapshot versions, defaults, strict client/server validators, household export fields, recipe records, grants, RLS, revision checks and account-scoped pending queues are unchanged. Only the public shell/update lifecycle changes, with a new allowlisted module and scoped cache version. An accepted update replaces public caches and reloads; local records, recovery copies and pending edits remain subject to the existing validation/conflict rules. No production database writes or shell publication were performed for this fix.
+
+For an already stuck Chrome tab, open DevTools → **Application → Service workers**, find the registration scoped to `/in-the-bank/`, click **Update**, wait for installation, then **skipWaiting** if shown and reload. Alternatively, after an online visit has checked for the new worker, close every site tab and installed-app window, then reopen. Do not use **Clear site data**, delete local storage, or reset household data to dismiss this error. Once the revised shell is published/loaded, the **reload to update** link is also available while signed out or after a failed household load.
+
 ## Sync, offline use and conflicts
 
 Successful registration replaces the credential form with a focused **Check your email** screen, showing the confirmation next step and a return-to-sign-in button. The password field is removed. Registration failures retain a usable form and visibly focus the error. Password recovery uses the same clear confirmation pattern without revealing whether an address has an account.

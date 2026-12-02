@@ -20,6 +20,16 @@ npm run test:browser
 
 Configure only the public Supabase URL and publishable key in ignored `.env.local`; see [authentication setup](docs/AUTHENTICATION.md). `npm start` serves the built allowlisted files on port 8080. Rebuild after source changes. Check both `/` and `/in-the-bank/`, all four plan weeks and five tabs at narrow phone widths. Run `npm run test:artwork` for painting/catalog changes. Keep the physical-device checks in [validation](docs/VALIDATION.md); browser emulation does not establish iPhone installation or two-person acceptance.
 
+The preview runs in Node watch mode so server/build-allowlist changes restart it automatically. Before handing off a local build, verify newly added shell files return 200 and match `dist/` on the actual running preview, then reload it in a disposable browser profile and check for startup errors. Rebuilding files and testing a separate server do not establish that an older process on port 8080 has the current allowlist. Restart a pre-watch server explicitly; a browser hard refresh cannot restart it. Preserve site data, private records and pending edits during recovery.
+
+## Show visible changes with a GIF
+
+For every new or changed user-facing interaction, record a short GIF of the implemented application and include it in the handoff and PR description. Show the starting state, the actual clicks/taps or drag, and the resulting state. Include dependent updates where relevant, such as a moved dinner and both following lunches. Keep the pointer visible, pause long enough to read the result, and use a narrow phone viewport for phone-first flows. Captions may explain the action; they must not replace or fabricate application behavior.
+
+Use a disposable browser profile and synthetic data with the existing Playwright setup. Keep the production sign-in and authorization behavior intact; an isolated local demo fixture can follow the browser tests' synthetic-data approach. Never record real accounts, credentials, private records or browser/desktop notifications. GIF capture supplements the required tests and does not establish physical-device or live-sync acceptance.
+
+Save recordings and temporary frames in ignored `test-results/` (for example, `test-results/dinner-moves-demo.gif`), visually review the completed animation, and embed or link the GIF in the final response. Attach it to the PR when PR publication is authorized. Keep browser artifacts out of commits and the public-shell allowlist; do not publish a recording merely to obtain a shareable URL. Documentation-only or nonvisual changes do not need a GIF; briefly state when no visible workflow applies.
+
 ## Review persistence whenever functionality changes
 
 Every feature or behavior change needs a persistence review before it is considered complete. State explicitly in the review whether it needs a database migration and why. A purely visual change may need none. A new field inside an existing JSON record can require a migration even when no table or column changes.

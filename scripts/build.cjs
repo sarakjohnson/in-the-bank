@@ -4,7 +4,7 @@ const path = require('node:path');
 const artworks = require('../artworks.js');
 const {readConfig,localEnvironment}=require('./config.cjs');
 const GENERATED=['config.js','vendor/supabase.js','vendor/SUPABASE_LICENSE.txt'];
-const PUBLIC_FILES = ['pwa.js','auth.js','state.js','sync.js','checkin.js','effects.js','quotes.js','recipe-content.js',...GENERATED,'index.html', 'style.css', 'data.js', 'engine.js', 'app.js', 'artworks.js', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'design/app-icon.svg', 'design/tokens/design-tokens.css', 'design/fonts/PlusJakartaSans-Variable.ttf', 'design/fonts/OFL.txt', ...artworks.map(a => a.image)];
+const PUBLIC_FILES = ['plan-drag.js','pwa.js','auth.js','state.js','sync.js','checkin.js','effects.js','quotes.js','recipe-content.js',...GENERATED,'index.html', 'style.css', 'data.js', 'engine.js', 'app.js', 'artworks.js', 'sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'design/app-icon.svg', 'design/tokens/design-tokens.css', 'design/fonts/PlusJakartaSans-Variable.ttf', 'design/fonts/OFL.txt', ...artworks.map(a => a.image)];
 function build(output = path.resolve(__dirname, '../dist'), options={}) {
   const config=options.config===undefined?readConfig(localEnvironment()):options.config;
   if(options.production&&!config)throw Error('Production build requires Supabase sign-in configuration.');

@@ -29,6 +29,10 @@ Today prioritizes the current plan day’s dinner, the next plan day’s actual 
 
 Following the user's November 29 corrections and approved Matching panels mockup, Cook mode lets its title and controls scroll away. Instructions use the remaining screen beside a sticky ingredient rail, approximately 34/66 on phones and 30/70 on wider screens. Ingredient names/quantities use 13–14px type on compact white tiles in their original order. Ingredient rows have no independent checkboxes. The narrow-screen and optional drawer use the approved Ingredients above layout: a collapsible two-column ingredient grid above full-width instructions, with component links spanning the grid.
 
+Plan dinner dragging uses a translucent periwinkle recipe preview with a soft shadow, a compact origin-day label, the full recipe title and its variation. It follows the pointer above the finger and stays within the screen. The original row remains as a faded neutral placeholder so the layout does not jump. The sea-glass destination outline and separate status text stay visible. The preview has no animation or extra focus targets; a tap still opens the destination picker.
+
+Dinner rows keep a 16px horizontal inset for both text and the Move handle, including the framed source placeholder and drop target. Use the same inset before and during dragging so showing a frame does not shift the contents.
+
 The selected unfinished step and its corresponding ingredients/components use the same sea-glass background, with no left stripe or selection outline. A Selected label and distinct completion checkbox make the state explicit. Completed steps use muted grey (`#E9E7ED`), secondary ink and a Done label, without strikethrough. Completing a step clears its selection and ingredient highlights. Selecting a completed step reveals its undo checkbox while keeping it grey. Component navigation preserves parent selection, checklist and pane positions. Checkmarks are a device-local cooking aid, not stock consumption.
 
 ## Painting mosaic

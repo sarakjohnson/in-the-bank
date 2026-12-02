@@ -16,6 +16,8 @@ npm start
 
 Open [the local project-path preview](http://localhost:8080/in-the-bank/). Root `/` works too. The server serves only the public shell from `dist/`, not the repository or exports. Rebuild after changing source; bump the shell cache version in `sw.js` when changing any public asset. Existing installs show a reload action when a new worker is waiting.
 
+`npm start` watches the preview server and its imported build allowlist, restarting when either changes. Keep rebuilding browser source into `dist/`. If a server was started before watch mode was added, stop it once and run `npm start` again. A browser refresh does not restart Node; an old process can return 404s for newly allowlisted scripts even when the rebuilt HTML includes them. Verify those scripts return 200 from the running preview before handing off a local build. Do not clear site data to fix missing shell files.
+
 For real-browser tests, install the browser engines:
 
 ```sh
@@ -46,6 +48,8 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing functionality. It covers
 Recipe components specify required component servings per base recipe yield. Expansion follows each graph path and sums all ingredient demand, including repeated shared-component uses; prepared batch inventory is future work. Volumes normalize US teaspoons/tablespoons/cups; mass aliases normalize pounds/ounces. Count, package sizes, dry/cooked ingredients and weight/volume remain distinct. Grocery totals describe recipe use, not optimized package purchases.
 
 Dinner settings specify dinner eaters and independently reserved lunch portions. Only a following automatic-leftover lunch adds a dinner reserve. Manual lunches remove that reserve; takeout uses a backup. Zero reserved portions disables automatic leftovers and leaves a single backup lunch portion. Shopping for the cooking week includes its cross-week lunch reserve; the next week's list does not purchase those leftovers twice. Cookbook meals open with household portions (dinner plus reserved lunches, breakfast, or lunch); standalone components retain their base batch yield. Today and Plan use the actual scheduled portions. Cooking-view scaling is a preview; household settings drive groceries. Purchased marks include quantity, so increased requirements return to the shopping list. Earlier v0.1 ingredient-only purchase marks may need to be checked again after upgrading.
+
+To reschedule dinner, open **Plan → Week at a glance** and drag its **Move** handle onto another dinner or day tile. The two days exchange dinners and their variations, and both following lunches update automatically. Tap Move or activate it with the keyboard to choose any of the 26 plan days, including another week. Manual lunches stay as set. Groceries and Cookup recalculate, and changed shopping lists are flagged for review. Escape or dropping outside a day cancels a drag.
 
 The meal plan advances only when either household member selects **Bank Day N** at the bottom of Today, in Plan, or in Bank. Day 1 stays current across midnight, later dates, reloads and offline reopening until completed. The next unfinished day opens immediately; shopping and Cookup follow the same four plan weeks. All recipes remain available for preview, and undo reopens a completed day without removing later work. Completion also banks that day privately for the person who clicked it; private banking alone does not move the household plan.
 

@@ -89,6 +89,78 @@ test('automatic lunches follow dinner swaps and takeout falls back', () => {
   s.meals[B.key(0)] = { dinner: 'd0' };
   assert.equal(engine.meal(s, 1, 'lunch'), 'leftover');
 });
+test('moving dinners swaps the occupied slots and carries only their dinner variations', () => {
+  const s = household();
+  s.meals[B.key(1)] = { breakfast: 'oats', lunch: 'salad' };
+  s.meals[B.key(3)] = { lunch: 'backup' };
+  s.variations[B.key(1)] = { breakfast: '', dinner: 'Smoky' };
+  s.variations[B.key(3)] = { lunch: '', dinner: 'Tofu' };
+  const before = structuredClone(s), next = engine.moveDinner(s, 1, 3);
+  assert.deepEqual(s, before, 'The previous snapshot remains recoverable');
+  assert.equal(engine.meal(next, 1, 'dinner'), 'tacos');
+  assert.equal(engine.meal(next, 3, 'dinner'), 'cakes');
+  assert.deepEqual(next.variations[B.key(1)], { breakfast: '', dinner: 'Tofu' });
+  assert.deepEqual(next.variations[B.key(3)], { lunch: '', dinner: 'Smoky' });
+  assert.equal(next.meals[B.key(1)].lunch, 'salad');
+  assert.equal(next.meals[B.key(1)].breakfast, 'oats');
+  assert.equal(next.meals[B.key(3)].lunch, 'backup');
+  assert.equal(engine.validImport(engine.householdSnapshot(next)), true);
+  const takeout = engine.moveDinner(next, 1, 2);
+  assert.equal(takeout.variations[B.key(1)].dinner, undefined, 'A destination with no variation clears the old one');
+  assert.equal(takeout.variations[B.key(2)].dinner, 'Tofu');
+});
+test('every pair of plan days can exchange dinners in supported snapshots without losing other records', () => {
+  for (const version of [1, 2, 3]) {
+    const s = household();
+    if (version >= 2) Object.assign(s, { version, completed: { [B.key(0)]: true, [B.key(20)]: true } });
+    if (version === 3) s.shopping = {};
+    s.prep[0] = { rice: true }; s.purchased[1] = { 'synthetic|cup|1': true };
+    s.manual[3] = ['Synthetic grocery']; s.ratings['cakes|Smoky'] = '4';
+    const original = dinners.flat();
+    for (let from = 0; from < 26; from++) for (let to = 0; to < 26; to++) {
+      const next = engine.moveDinner(s, from, to), expected = [...original];
+      [expected[from], expected[to]] = [expected[to], expected[from]];
+      assert.deepEqual(expected.map((_, i) => engine.meal(next, i, 'dinner')), expected);
+      for (const field of ['version', 'completed', 'shopping', 'prep', 'purchased', 'manual', 'ratings']) assert.deepEqual(next[field], s[field]);
+      assert.equal(engine.validImport(next), true);
+    }
+  }
+});
+test('moved takeout and cross-week dinners recalculate both lunches, portions and groceries exactly once', () => {
+  const next = engine.moveDinner(household(), 7, 9); // chili crosses to week 2; takeout moves to week 1
+  assert.equal(engine.meal(next, 8, 'lunch'), 'backup');
+  assert.equal(engine.meal(next, 10, 'lunch'), 'leftover');
+  assert.equal(engine.meal(next, 9, 'dinner'), 'chili');
+  assert.equal(engine.servings(next, 7, 'dinner'), 2);
+  assert.equal(engine.servings(next, 9, 'dinner'), 3);
+  assert.ok(!engine.aggregate(next, 0).some(r => r[2] === 'tempeh'));
+  const tempeh = engine.aggregate(next, 1).find(r => r[2] === 'tempeh');
+  assert.equal(tempeh[0], engine.expand('chili', 3).find(r => r[2] === 'tempeh')[0]);
+  next.meals[B.key(10)] = { lunch: 'salad' };
+  const manual = engine.moveDinner(next, 9, 25);
+  assert.equal(engine.meal(manual, 10, 'lunch'), 'salad');
+  assert.equal(engine.servings(manual, 9, 'dinner'), 2);
+  assert.equal(engine.servings(manual, 25, 'dinner'), 2, 'The final dinner reserves no out-of-plan lunch');
+  const noLunch = engine.moveDinner({ ...household(), lunch: 0 }, 7, 9);
+  assert.equal(engine.meal(noLunch, 10, 'lunch'), 'backup');
+  assert.equal(engine.servings(noLunch, 9, 'dinner'), 2);
+});
+test('moves across weeks reopen changed shopping while preserving saved statuses and rejecting invalid moves atomically', () => {
+  let s = engine.setShoppingStatus(household(), 0, 'done');
+  s = engine.setShoppingStatus(s, 1, 'ordered');
+  const before = structuredClone(s), next = engine.moveDinner(s, 7, 9);
+  for (const week of [0, 1]) assert.equal(engine.shoppingStatus(next, week).changed, true);
+  assert.equal(next.shopping[0].status, 'done');
+  assert.equal(next.shopping[1].status, 'ordered');
+  assert.deepEqual(s, before);
+  assert.equal(engine.moveDinner(s, 7, 7), s);
+  for (const index of [-1, 26, 1.5, '1', null, NaN]) {
+    assert.throws(() => engine.moveDinner(s, 0, index), /Invalid dinner/);
+    assert.throws(() => engine.moveDinner(s, index, 0), /Invalid dinner/);
+  }
+  assert.throws(() => engine.moveDinner({ ...s, private: {} }, 0, 1), /plan is invalid/);
+  assert.deepEqual(s, before);
+});
 test('manual lunch removes previous dinner reserve and survives later dinner swaps', () => {
   const s = household();
   s.meals[B.key(1)] = { lunch: 'salad' };

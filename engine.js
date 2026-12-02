@@ -95,6 +95,24 @@
       const reserve = i < DAYS - 1 && getRecipe(meal(state, i, 'dinner')).kind !== 'takeout' && meal(state, i + 1, 'lunch') === 'leftover';
       return state.dinner + (reserve ? state.lunch : 0);
     }
+    // Both occupied slots exchange dinners; lunches remain derived from their
+    // preceding dinner unless explicitly overridden. Never move private/day data.
+    function moveDinner(state, from, to) {
+      if (![from, to].every(i => Number.isInteger(i) && i >= 0 && i < DAYS)) throw Error('Invalid dinner destination');
+      if (!validImport(state)) throw Error('The plan is invalid; dinners were kept unchanged');
+      if (from === to) return state;
+      const source = key(from), target = key(to);
+      const meals = { ...state.meals }, variations = { ...state.variations };
+      for (const [date, other, index] of [[source, target, to], [target, source, from]]) {
+        meals[date] = { ...state.meals[date], dinner: meal(state, index, 'dinner') };
+        variations[date] = { ...state.variations[date] };
+        delete variations[date].dinner;
+        if (state.variations[other]?.dinner) variations[date].dinner = state.variations[other].dinner;
+      }
+      const next = { ...state, meals, variations };
+      if (!validImport(next)) throw Error('The moved dinners could not be validated; the plan was kept unchanged');
+      return next;
+    }
     // Cookbook recipes have no plan date; use household defaults. Component
     // batches retain their own yield unless a parent supplies a scaled demand.
     function recipeServings(state, id) {
@@ -217,7 +235,7 @@
       }
       return true;
     }
-    return { weekDays, defBreakfast, meal, servings, recipeServings, expand, aggregate, shoppingSignature, shoppingStatus, setShoppingStatus, validImport, householdSnapshot, validateCatalog, stepReferences };
+    return { weekDays, defBreakfast, meal, servings, moveDinner, recipeServings, expand, aggregate, shoppingSignature, shoppingStatus, setShoppingStatus, validImport, householdSnapshot, validateCatalog, stepReferences };
   }
   const api = { createEngine, dayDate, key, todayIndex, whichWeek, bankCount, planProgress, togglePlanDay, chunks, consolidate, START, DAYS, OFFSETS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

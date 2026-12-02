@@ -8,9 +8,9 @@
   },
   "scripts": {
     "test": "node --test tests/engine.test.cjs tests/build.test.cjs tests/sync.test.cjs tests/quotes.test.cjs tests/recipe-content.test.cjs",
-    "test:browser": "node tests/browser.cjs && node tests/auth.browser.cjs",
+    "test:browser": "node tests/browser.cjs && node tests/auth.browser.cjs && node tests/preview.browser.cjs",
     "build": "node scripts/build.cjs",
-    "start": "node scripts/serve.cjs",
+    "start": "node --watch scripts/serve.cjs",
     "test:artwork": "node scripts/check-artwork.cjs",
     "build:pages": "node scripts/build.cjs --production"
   },

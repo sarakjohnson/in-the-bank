@@ -14,6 +14,8 @@ The user selected Supabase and a public sign-in screen with application data pro
 
 The completion-driven plan update replaces calendar advancement with shared Day 1–26 completion, preview/undo, stable shopping/prep weeks and private banking. Its backward-compatible v2 snapshot validator and the v3 shared shopping extension were applied and verified on the configured hosted project on November 30, 2026. The compatible database must precede the new shell in every environment; follow `CONTRIBUTING.md` for future feature/schema updates.
 
+Plan dinner moves add drag handles and a touch/keyboard destination picker across all 26 days. Occupied days exchange dinners with their variations; automatic next-day lunches, portions, groceries and Cookup follow the revised plan. Manual lunches and day/private records remain in place. This feature uses existing validated meal/variation overrides and requires no migration; hosted publication remains separate.
+
 Complete two-person end-to-end acceptance with confirmed real accounts, owner-facing membership removal/invite revocation, account/data deletion and private-backup file import. Current administrative membership changes immediately restrict server reads/writes, but already downloaded offline copies cannot be remotely erased. Preserve revision conflicts for review rather than silently merging journal text or replacing another device's changes.
 
 Exit: two authorized members see consistent household state; one cannot read the other's private data; membership revocation and concurrent/offline edits are tested. Never ship service-role keys to the browser.

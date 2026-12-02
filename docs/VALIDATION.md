@@ -1,5 +1,53 @@
 # Validation evidence
 
+## PR verification against current main — December 1, 2026
+
+The dinner-move changes were prepared in an isolated checkout from `635fce3`, retaining the already-merged login/update fix and excluding unrelated Today quote/icon edits from the original working copy. After including the final 16px row padding, `npm test` passed all 55 tests, `npm run build` succeeded, the complete Chromium/WebKit/preview browser suite passed, and all seven paintings passed `npm run test:artwork`. The original checkout's uncommitted work was preserved.
+
+The review includes the engine/UI/ghost, shared sync and preview regressions, persistence review, shell/cache updates and contributor GIF guidance. Five synthetic GIFs are supplied separately for manual PR attachment; recordings, generated files and local configuration are excluded from the commit. No migration or production database change is needed. Branch/PR review does not publish the website or establish physical iPhone/two-person acceptance.
+
+## Dinner frame padding — December 1, 2026
+
+Dinner rows now use 16px left/right padding, increased from 4px, so recipe text and Move handles have space inside the source/drop frames. The same inset applies before and during dragging to avoid shifting content when a frame appears. The floating recipe preview retains its existing padding.
+
+The public build passed. Targeted disposable Chromium/WebKit checks at 320, 390 and 768px under both `/` and `/in-the-bank/` confirmed both 16px insets, touch-sized Move buttons, stable source/drop frames, working ghost/cancellation and no horizontal overflow or page errors. Phone and wider screenshots were visually reviewed; the actual preview serves the updated CSS and worker byte-for-byte. A reviewed 6.73-second synthetic GIF is saved in ignored `test-results/dinner-padding-preview.gif`. No permanent tests were added for this cosmetic adjustment; the full domain/browser suites were not rerun.
+
+Persistence review: no migration is needed. This CSS-only spacing change leaves defaults, validation/export formats, client/server authorization, private/UI storage, queues, revisions, recipes and calculations unchanged. The scoped shell cache version is bumped so existing clients can receive the new stylesheet. No database writes or publication were performed.
+
+## Floating recipe drag preview — December 1, 2026
+
+Picking up a dinner now shows a translucent periwinkle card containing the actual recipe name, original day and selected variation. It follows above the pointer/finger, stays within the viewport and leaves a faded placeholder in the source row. The preview is inert, hidden from assistive technology and transparent to pointer hit testing, so the existing drop highlights and day/row targets remain usable. It disappears on drop, Escape, pointer cancellation or re-render; an ordinary tap/keyboard picker creates no ghost. Position follows input directly without added animation.
+
+`npm test` passed all 55 tests, `npm run build` succeeded, and the complete Chromium/WebKit/preview browser suite passed. Added checks at both URL paths confirm the preview carries the source recipe/variation, follows pointer movement, fits a 320px phone, does not intercept targets, and is cleaned up after all cancellation paths and successful drops. Chromium protocol-touch checks also verify creation/removal. Existing lunch recalculation, keyboard, offline/sync, four-week/five-tab layout and preview-restart checks remain green. Actual localhost root/project responses for the drag module, CSS, worker and startup files match the rebuilt files.
+
+Reviewed synthetic recordings are ignored in `test-results/`: `dinner-ghost-preview.gif` is a 6.73-second pickup/drag/drop loop; `dinner-ghost-demo.gif` is a 17.75-second walkthrough including both lunch updates. Captures use a 390×760 disposable browser and assert the real drop highlight, source title, cleanup, resulting dinners/lunches and no page errors. These do not claim physical iPhone validation.
+
+Persistence review: no migration is needed. The change adds only transient DOM presentation and CSS; defaults, accepted records, strict client/server validation, export fields, auth/RLS, recipe content, private/UI storage, optimistic revisions, offline queues and conflict recovery are unchanged. The scoped public-shell cache version is bumped for the updated module/styles. No database writes, push or publication were performed.
+
+## Blank local preview recovery — December 1, 2026
+
+The actual preview on port 8080 was a Node process started November 29 with an older imported public-file allowlist. Its rebuilt HTML referenced `pwa.js` and `plan-drag.js`, but both requests returned 404. A disposable browser reproduced the user's logo-only screen with `BankShell is not defined`, empty main content and no navigation. This was a preview-server failure; clearing browser data was not required.
+
+The confirmed preview process was restarted without reading or changing the user's browser storage. Both modules now return 200, and six startup files match `dist/` byte-for-byte at `/` and `/in-the-bank/`. A fresh browser opens the real configured sign-in screen without page errors. The user's already signed-in tab was not operated; it can now reload against the repaired server.
+
+`npm start` now uses Node watch mode so edits to the server or its imported build allowlist restart it automatically. The new `tests/preview.browser.cjs` regression runs the actual npm command in an isolated temporary fixture. It reproduces the missing-module failure, updates the allowlist, waits for an automatic restart on the same origin, and confirms restored sign-in, successful worker installation, matching module responses, retained synthetic device data, root/project-path loading and continued denial of nonpublic files. It requires no production account or database write.
+
+`npm test` passed all 55 tests, `npm run build` succeeded, and the full `npm run test:browser` passed Chromium/WebKit plus the new preview regression. A reviewed 6.3-second synthetic recovery GIF is saved in ignored `test-results/preview-recovery.gif`; the guide now also requires checking the actual running preview's new shell files before handoff.
+
+Persistence review: no database migration or public-shell cache-version change is needed. This correction changes preview tooling/tests/documentation, retaining defaults, v1/v2/v3 readers/validators/export fields, authentication and server authorization, recipe-content records, account-scoped queues, optimistic revisions, recovery copies and private data. No schema, production records or public-shell assets were changed for this correction, and no push/publication was performed.
+
+## Dinner rescheduling — December 1, 2026
+
+Plan → Week at a glance now exchanges dinners through draggable Move handles or a keyboard/touch destination picker across all 26 days. Dinner variations move with their recipe. Automatic following lunches and reserved portions derive from the revised plan; manual lunches, other meals, completion, private progress and purchased/prep checks remain in their original slots. A full destination-recipe preview wraps below the native selector on narrow phones.
+
+A 16.63-second GIF, `test-results/dinner-moves-demo.gif`, captures the implemented UI in a disposable Chromium profile at 390×760 using synthetic defaults. It shows Day 4's original backup lunch, the Day 2/3 dinner drag and swap, Day 3's new backup lunch and Day 4's new leftover salmon cakes. Capture assertions confirmed both dinner IDs, both derived lunches, the actual drop highlight and no page errors. The encoded recording's representative before/drag/after frames were visually reviewed. The GIF and temporary frames remain ignored and outside the public build; `CONTRIBUTING.md` now requires GIF evidence for future visible interactions.
+
+`npm test` passed all 55 tests and `npm run build` succeeded. Pure tests cover every ordered pair of plan days across v1/v2/v3 snapshots, immutable moves, variations, both following lunches, takeout, manual lunches, zero reserved portions, cross-week grocery allocation, the final dinner and shopping review status. Sync tests cover one shared snapshot, another member's refresh, offline restore and revision conflicts with private data preserved.
+
+`npm run test:browser` passed across Chromium and WebKit. New checks at both `/` and `/in-the-bank/` use 320px views: handle dragging to rows/day tiles, edge scrolling, Escape/outside/pointer cancellation, keyboard picker/focus, cross-week moves, full destination text, updated lunch displays, variations, reload persistence and corrupt-storage protection. Chromium also exercises protocol touch dragging. Authenticated app tests use the synthetic SDK transport to verify refusal of a picker made stale by remote refresh, offline reload/retry, both dinner changes in one revision and unchanged private records. Existing four-week/five-tab narrow layouts, authorization denial, worker/public-cache isolation, offline and update scenarios continue to pass. Synthetic plan and dialog screenshots were visually reviewed.
+
+No migration is needed: moves use existing meal/variation overrides, supported snapshot versions and the unchanged household whitelist. Read-only hosted checks confirmed the current validator accepts synthetic moved-dinner snapshots in v1/v2/v3, rejects an extra private `journal` field, and household RLS remains enabled. No production records/schema were changed, and no push or publication was performed. Browser checks do not establish physical iPhone dragging, VoiceOver or two-person acceptance; retain the manual device checklist below.
+
 ## December 1 cached-login recovery
 
 Read-only hosted checks found a v3 household accepted by the current server validator, a safe numeric revision, the expected field whitelist and valid pantry/portion/shopping field types. The public Pages `engine.js` matched the current local v1/v2/v3 reader. A historical v1-only engine rejected a synthetic v3 shopping snapshot that the current engine accepted. The reported previously used browser is consistent with a stale cached shell; its actual cache and successful recovery were not observed. No household/private snapshot was exported, no production records were changed, and no migration is required.
@@ -102,6 +150,7 @@ Browser checks use disposable profiles and synthetic entries. Screenshots and co
 - Apply `20261130012748_completion_driven_plan.sql` followed by `20261130014202_shopping_status.sql` before publishing the completion-driven shell, then validate shared completion with two signed-in devices. Older clients cannot read unsupported upgraded household records; retain compatibility in any rollback.
 - The GitHub Pages workflow is prepared but has not been run in GitHub by this task. After authorized publication, verify the hosted HTTPS URL, asset responses, scope and updates.
 - On a physical iPhone, test Safari Add to Home Screen, the icon and standalone launch, keyboard/text enlargement, safe areas, orientation, return visits, VoiceOver and airplane-mode relaunch. Automated WebKit does not exercise the iOS Home Screen UI.
+- On the iPhone Plan view, drag a dinner to a different row/day tile, scroll while holding its Move handle, cancel a move, and use the tap/VoiceOver picker across weeks. Verify both following lunches, takeout/manual-lunch exceptions, offline reload and reconnect with saved/private records retained.
 - Paste batches into King Soopers and review interpretation. The supplied 1,000-character constraint is implemented; no retailer/cart integration is claimed.
 - Verify actual iPhone clipboard permissions/fallbacks and hosted worker updates with entries retained. Existing recipe links were preserved, but not all destinations have been reverified.
 

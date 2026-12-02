@@ -178,6 +178,39 @@ const signIn=async page=>{await page.locator('#auth-email').fill('synthetic@exam
       assert.equal(await p.locator('#program-day').innerText(),'Day 03 / 26');
      }finally{await c.close()}
     });
+    await check(name+': dinner moves use the authenticated queue, retain private data and refuse stale destination choices',async()=>{
+     const c=await browser.newContext({viewport:{width:320,height:844},isMobile:true,hasTouch:true});
+     try{
+      const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(url);await signIn(p);
+      const before=await p.evaluate(()=>structuredClone(BankCloud.store.parts.wellness));
+      await p.locator('#nav [data-v="plan"]').click();
+      await p.locator('[data-dinner-handle][data-i="0"]').click();await p.locator('#dinner-destination').selectOption('9');
+      // Another member changes the plan while the destination picker is open.
+      await p.evaluate(()=>{
+       const k='fixture:server:household:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',r=JSON.parse(localStorage.getItem(k))||{data:BankState.householdDefaults(),revision:0};
+       r.data=engine.moveDinner(r.data,0,1);r.revision++;localStorage.setItem(k,JSON.stringify(r));
+      });
+      await p.evaluate(()=>BankCloud.store.pull());
+      await p.locator('[data-a="confirmdinnermove"]').click();
+      assert.match(await p.locator('#toast').innerText(),/plan changed/);
+      assert.equal(await p.evaluate(()=>BankCloud.store.parts.household.data.meals['2026-11-29'].dinner),'cakes');
+      assert.equal(await p.evaluate(()=>BankCloud.store.parts.household.dirty),false);
+      await p.evaluate(()=>localStorage.setItem('fixture:offline','yes'));
+      await p.locator('[data-dinner-handle][data-i="0"]').click();await p.locator('#dinner-destination').selectOption('9');await p.locator('[data-a="confirmdinnermove"]').click();
+      await p.evaluate(()=>BankCloud.retry());
+      assert.equal(await p.evaluate(()=>BankCloud.store.parts.household.dirty),true);
+      await p.reload();await p.locator('#nav button').first().waitFor();
+      assert.equal(await p.evaluate(()=>BankCloud.store.parts.household.data.meals['2026-11-29'].dinner),'d2');
+      assert.equal(await p.evaluate(()=>BankCloud.store.parts.household.data.meals['2026-12-08'].dinner),'cakes');
+      assert.match(await p.locator('.tomorrow').innerText(),/Backup/i);
+      await p.evaluate(()=>localStorage.removeItem('fixture:offline'));await p.evaluate(()=>BankCloud.retry());
+      assert.equal(await p.evaluate(()=>BankCloud.store.parts.household.dirty),false);
+      const remote=await p.evaluate(()=>JSON.parse(localStorage.getItem('fixture:server:household:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')));
+      assert.equal(remote.data.meals['2026-11-29'].dinner,'d2');assert.equal(remote.data.meals['2026-12-08'].dinner,'cakes');assert.equal(remote.revision,2,'The dinner pair is written in one revision');
+      assert.deepEqual(await p.evaluate(()=>BankCloud.store.parts.wellness),before);
+      assert.deepEqual(errors,[]);
+     }finally{await c.close()}
+    });
     await check(name+': household recipe revisions show scaled pantry amounts, keep shopping fixed and reopen from the account cache',async()=>{
      const updates=require('../recipes/week-1-content.json');
      const rows=Object.entries(updates).map(([recipe_id,content])=>({recipe_id,content,revision:1}));

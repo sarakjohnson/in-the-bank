@@ -1,8 +1,8 @@
 'use strict';
 // Include scope: Pages applications on the same origin must not share caches.
 const PREFIX = `in-the-bank:${self.registration.scope}:`;
-const CACHE = `${PREFIX}v0.2.0-beta.5-login-update-1`;
-const ASSETS = ["./","./pwa.js","./auth.js","./state.js","./sync.js","./checkin.js","./effects.js","./quotes.js","./config.js","./vendor/supabase.js","./vendor/SUPABASE_LICENSE.txt","./index.html","./style.css","./data.js","./engine.js","./recipe-content.js","./app.js","./artworks.js","./manifest.webmanifest","./icon-192.png","./icon-512.png","./design/app-icon.svg","./design/tokens/design-tokens.css","./design/fonts/PlusJakartaSans-Variable.ttf","./design/fonts/OFL.txt","./assets/artworks/aic-16568.jpg","./assets/artworks/aic-14620.jpg","./assets/artworks/aic-64818.jpg","./assets/artworks/aic-28560.jpg","./assets/artworks/aic-153798.jpg","./assets/artworks/aic-14655.jpg","./assets/artworks/aic-111436.jpg"];
+const CACHE = `${PREFIX}v0.2.0-beta.5-dinner-ghost-2-spacing`;
+const ASSETS = ["./","./plan-drag.js","./pwa.js","./auth.js","./state.js","./sync.js","./checkin.js","./effects.js","./quotes.js","./config.js","./vendor/supabase.js","./vendor/SUPABASE_LICENSE.txt","./index.html","./style.css","./data.js","./engine.js","./recipe-content.js","./app.js","./artworks.js","./manifest.webmanifest","./icon-192.png","./icon-512.png","./design/app-icon.svg","./design/tokens/design-tokens.css","./design/fonts/PlusJakartaSans-Variable.ttf","./design/fonts/OFL.txt","./assets/artworks/aic-16568.jpg","./assets/artworks/aic-14620.jpg","./assets/artworks/aic-64818.jpg","./assets/artworks/aic-28560.jpg","./assets/artworks/aic-153798.jpg","./assets/artworks/aic-14655.jpg","./assets/artworks/aic-111436.jpg"];
 const shellURLs = new Set(ASSETS.map(path => new URL(path, self.registration.scope).href));
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));

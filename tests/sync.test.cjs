@@ -119,3 +119,32 @@ test('shopping status reaches another member through shared sync while check-ins
   assert.equal(a.store.parts.wellness.data.journal[key(0)].Energy,'4');
  }finally{a.store.dispose();b.store.dispose()}
 });
+test('dinner moves sync atomically and survive offline restore and revision conflicts without private writes',async()=>{
+ const a=fixture(),b=fixture({userId:'user-b'}),engine=createEngine(recipes,dinners);
+ try{
+  a.store.queue('household',engine.moveDinner(a.store.parts.household.data,1,9));
+  const pending=clone(a.store.parts.household.data);
+  a.api.write=async()=>{throw Error('offline')};await a.store.flush();
+  const restored=fixture({storage:a.storage});try{
+   assert.deepEqual(restored.store.parts.household.data,pending);
+   await restored.store.flush();
+   assert.equal(restored.writes.length,1);
+   assert.equal(restored.writes[0].kind,'household');
+   b.api.read=async kind=>kind==='household'?clone(restored.records.household):clone(b.records.wellness);
+   await b.store.pull();
+   assert.equal(engine.meal(b.store.parts.household.data,1,'dinner'),'d2');
+   assert.equal(engine.meal(b.store.parts.household.data,2,'lunch'),'backup');
+   assert.equal(engine.meal(b.store.parts.household.data,9,'dinner'),'cakes');
+   assert.equal(engine.meal(b.store.parts.household.data,10,'lunch'),'leftover');
+   assert.deepEqual(b.store.parts.wellness.data,privateDefaults());
+   b.store.queue('household',engine.moveDinner(b.store.parts.household.data,9,25));
+   const local=clone(b.store.parts.household.data);
+   b.api.write=restored.api.write;
+   restored.records.household.revision++;
+   await b.store.flush();
+   assert.equal(b.store.conflicts.household,true);
+   assert.deepEqual(b.store.parts.household.data,local);
+   assert.deepEqual(restored.records.household.data,pending);
+  }finally{restored.store.dispose()}
+ }finally{a.store.dispose();b.store.dispose()}
+});

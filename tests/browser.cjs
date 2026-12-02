@@ -112,6 +112,127 @@ async function downloadJSON(page, action) {
           } finally { await c.close(); }
         }
       });
+      for (const url of [app, base + '/']) await check(`${name}: dinner dragging, cancellation and keyboard moves recalculate lunches at ${new URL(url).pathname}`, async () => {
+        const c = await browser.newContext({ viewport: { width: 320, height: 844 }, isMobile: true, hasTouch: true });
+        const fixture = household();
+        fixture.meals['2026-12-08'] = { lunch: 'salad' }; // Preserve a manual lunch after a cross-week move.
+        fixture.variations['2026-11-30'] = { dinner: 'Smoky' };
+        await c.addInitScript(({fixture}) => {
+          if (!localStorage.getItem('in-the-bank:v1')) localStorage.setItem('in-the-bank:v1', JSON.stringify(fixture));
+        }, {fixture});
+        const p = await c.newPage(), failures = [];
+        p.on('pageerror', e => failures.push(e.message));
+        const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('in-the-bank:v1')));
+        const handle = i => p.locator(`[data-dinner-handle][data-i="${i}"]`);
+        const row = i => p.locator(`.dinner-day[data-dinner-day="${i}"]`);
+        async function drag(from, to, cancel) {
+          await handle(from).scrollIntoViewIfNeeded();
+          const a = await handle(from).boundingBox(), b = await row(to).boundingBox();
+          assert.ok(b.y > 0 && b.y + b.height < 844, 'Adjacent drop row is visible');
+          const recipe = await row(from).locator('.recipeLink').innerText();
+          await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await p.mouse.down();
+          assert.equal(await p.locator('.dinner-drag-ghost').count(), 0, 'A tap does not pick up a recipe');
+          await p.mouse.move(a.x + a.width / 2 - 12, a.y + a.height / 2 - 12, {steps: 2});
+          const ghost = p.locator('.dinner-drag-ghost'), pickedUp = await ghost.boundingBox();
+          assert.equal(await ghost.locator('.dinner-ghost-title').innerText(), recipe);
+          assert.equal(await ghost.getAttribute('aria-hidden'), 'true');
+          assert.equal(await ghost.evaluate(el => el.inert), true);
+          assert.equal(await ghost.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
+          const variant = row(from).locator('.pill');
+          if(await variant.count())assert.equal(await ghost.locator('.dinner-ghost-variation').innerText(),await variant.innerText());
+          await p.mouse.move(b.x + 20, b.y + b.height / 2, {steps: 8});
+          const moved = await ghost.boundingBox();
+          assert.ok(Math.abs(moved.y - pickedUp.y) > 8, 'The picked-up recipe follows the pointer');
+          assert.ok(moved.x >= 0 && moved.x + moved.width <= 320 && moved.y >= 0 && moved.y + moved.height <= 844, 'The full ghost stays in the phone viewport');
+          assert.equal(await row(to).evaluate(el => el.classList.contains('dinner-drop')), true, 'The ghost does not intercept the drop target');
+          if (cancel === 'escape') await p.keyboard.press('Escape');
+          if (cancel === 'outside') await p.mouse.move(2, 80, {steps: 4});
+          if (cancel === 'pointer') await handle(from).dispatchEvent('pointercancel', {pointerId: 1});
+          if (cancel === 'render') await p.evaluate(() => render());
+          await p.mouse.up();
+          assert.equal(await p.locator('.dinner-drag-status').count(), 0);
+          assert.equal(await p.locator('.dinner-drag-ghost').count(), 0, 'Dropping or cancelling removes the ghost');
+          assert.equal(await p.locator('.dinner-drop').count(), 0);
+          assert.equal(await p.locator('#modal').evaluate(el => el.open), false, 'Dragging never opens the picker');
+        }
+        try {
+          await ready(p, url); await nav(p, 'plan');
+          assert.equal(await handle(1).evaluate(el => getComputedStyle(el).touchAction), 'none');
+          assert.ok((await handle(1).boundingBox()).height >= 44);
+          // Holding a dragged handle at the top edge scrolls back to the day tiles.
+          await handle(1).scrollIntoViewIfNeeded();
+          let bounds = await handle(1).boundingBox();
+          const scrollBefore = await p.evaluate(() => scrollY);
+          await p.mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height/2);await p.mouse.down();
+          await p.mouse.move(160,20,{steps:8});
+          await p.waitForFunction(before => scrollY < before - 40,scrollBefore);
+          await p.keyboard.press('Escape');await p.mouse.up();
+          assert.deepEqual(await saved(),fixture);
+          for (const cancel of ['escape', 'outside', 'pointer', 'render']) {
+            await drag(1, 2, cancel); assert.deepEqual(await saved(), fixture, 'Cancelled moves keep the full snapshot');
+          }
+          // Day tiles are also drop targets; swapping back leaves the same meal choices.
+          await handle(1).scrollIntoViewIfNeeded();bounds = await handle(1).boundingBox();
+          await p.mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height/2);await p.mouse.down();
+          await p.mouse.move(bounds.x-30,bounds.y,{steps:3});
+          await p.locator('.day[data-i="2"]').scrollIntoViewIfNeeded();
+          const tile = await p.locator('.day[data-i="2"]').boundingBox();
+          await p.mouse.move(tile.x+tile.width/2,tile.y+tile.height/2,{steps:8});await p.mouse.up();
+          assert.equal((await saved()).meals['2026-12-01'].dinner,'cakes');
+          await drag(1,2);
+          assert.equal((await saved()).meals['2026-11-30'].dinner,'cakes');
+          await drag(1, 2);
+          let data = await saved();
+          assert.equal(data.meals['2026-11-30'].dinner, 'd2');
+          assert.equal(data.meals['2026-12-01'].dinner, 'cakes');
+          assert.equal(data.variations['2026-12-01'].dinner, 'Smoky');
+          assert.equal(data.variations['2026-11-30'].dinner, undefined);
+          await p.locator('.day[data-i="2"]').click();
+          assert.match(await p.locator('.meal').filter({has:p.locator('[data-a="swap"][data-type="lunch"]')}).innerText(), /Backup Bean|Bean|backup/i);
+          await p.locator('.day[data-i="3"]').click();
+          assert.match(await p.locator('.meal').filter({has:p.locator('[data-a="swap"][data-type="lunch"]')}).innerText(), /Leftover Salmon cakes/i);
+          await handle(1).focus(); await p.keyboard.press('Enter');
+          assert.equal(await p.evaluate(() => document.activeElement.id), 'dinner-destination');
+          assert.equal(await p.locator('#dinner-destination option').count(), 25);
+          assert.equal(await p.locator('.dinner-drag-ghost').count(), 0, 'The keyboard picker creates no drag ghost');
+          await p.locator('#dinner-destination').selectOption('8');
+          assert.equal(await p.locator('#dinner-destination-preview').innerText(), 'Day 9: '+recipes.d8.name);
+          await assertLayout(p);
+          if(url===app)await p.screenshot({path:path.join(output,`${name}-dinner-move-picker.png`)});
+          await p.locator('[data-a="confirmdinnermove"]').focus(); await p.keyboard.press('Space');
+          data = await saved();
+          assert.equal(data.meals['2026-11-30'].dinner, 'd8');
+          assert.equal(data.meals['2026-12-07'].dinner, 'd2');
+          assert.equal(data.meals['2026-12-08'].lunch, 'salad');
+          assert.equal(await p.evaluate(() => document.activeElement.dataset.i), '1');
+          await p.reload(); await nav(p, 'plan');
+          assert.deepEqual(await saved(), data);
+          await p.getByRole('button', {name:'Next week',exact:true}).click();
+          assert.match(await row(8).innerText(), /Sweetgreen/);
+          await p.locator('.day[data-i="9"]').click();
+          assert.match(await p.locator('.meal').filter({has:p.locator('[data-a="swap"][data-type="lunch"]')}).innerText(), /salad/i);
+          await assertLayout(p);
+          if (name === 'chromium' && url === app) {
+            const session = await c.newCDPSession(p);
+            await handle(8).scrollIntoViewIfNeeded();
+            const a = await handle(8).boundingBox(), b = await row(10).boundingBox();
+            const from = {x:a.x+a.width/2,y:a.y+a.height/2}, to = {x:b.x+20,y:b.y+b.height/2};
+            await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...from,id:1}]});
+            for(let step=1;step<=8;step++) await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:from.x+(to.x-from.x)*step/8,y:from.y+(to.y-from.y)*step/8,id:1}]});
+            assert.equal(await row(10).evaluate(el=>el.classList.contains('dinner-drop')),true);
+            assert.equal(await p.locator('.dinner-ghost-title').innerText(),recipes.d2.name);
+            await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+            assert.equal(await p.locator('.dinner-drag-ghost').count(),0);
+            const touched = await saved();
+            assert.equal(touched.meals['2026-12-07'].dinner,'d9', 'Native touch moves a dinner');
+            assert.equal(touched.meals['2026-12-09'].dinner,'d2');
+            assert.equal(await p.locator('#modal').evaluate(el=>el.open),false);
+            await session.detach();
+          }
+          if (url === app) await p.screenshot({path:path.join(output,`${name}-dinner-moves.png`),fullPage:true});
+          assert.deepEqual(failures, []);
+        } finally { await c.close(); }
+      });
       await check(`${name}: all weeks/tabs at 320, 375, 390, 430 and 768px`, async () => {
         for (const width of [320, 375, 390, 430, 768]) {
           await page.setViewportSize({ width, height: 844 });
@@ -704,6 +825,9 @@ async function downloadJSON(page, action) {
         await p.goto(app);
         await nav(p, 'plan');
         await p.locator('[data-a="complete"][data-i="0"]').click();
+        await p.locator('[data-dinner-handle][data-i="0"]').click();
+        assert.equal(await p.locator('#modal').evaluate(el => el.open), false);
+        assert.match(await p.locator('#toast').innerText(), /unreadable household data/);
         assert.match(await p.locator('#app-status').innerText(), /could not be loaded/);
         assert.match(await p.locator('#app-status').innerText(), /Offline support could not start/);
         assert.equal(await p.evaluate(() => localStorage.getItem('in-the-bank:v1')), '{invalid synthetic');

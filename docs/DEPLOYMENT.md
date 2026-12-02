@@ -16,6 +16,8 @@ The workflow uses the official configure/upload/deploy actions described in [Git
 
 ## Offline caches and updates
 
+`pwa.js` registers the public worker and presents update/install failures before authentication. The sign-in screen retains the update notice if a stale client cannot read the household format. It is included in the explicit public build allowlist and worker assets. This fix needs no database migration. Existing cached shells may need the one-time recovery steps in [authentication troubleshooting](AUTHENTICATION.md#sign-in-blocked-by-an-older-cached-app) before they can load this change; publication remains a separate authorized action.
+
 All asset and manifest URLs are relative. A worker is scoped to the application path, and each cache name includes that full scope. It caches only public HTML/CSS/JS/icons/manifest; account records use Supabase plus account-scoped local storage, never the worker cache. Supabase API responses are not cached by the worker. An active worker serves its coherent cached shell until a waiting update is accepted with the **reload to update** link, or all old clients close. Bump the current version in `sw.js` with each public-shell change. A changed cache version precaches the complete new shell before activation; a failed install leaves the old worker active.
 
 Newer versions delete only caches with the same scoped prefix. The baseline's older unscoped `in-the-bank-v1.0.0` cache is intentionally left alone because other project paths may have used it. On the very first upgrade from the supplied v0.1, the old UI cannot display the new update prompt: close all tabs and Home Screen instances once, then reopen. Do not clear all site data to update, because that also deletes local entries.

@@ -6,6 +6,8 @@ Keep the vanilla HTML/CSS/JavaScript PWA and follow [AGENTS.md](AGENTS.md), the 
 
 Pull the latest work before starting, coordinate with anyone using the same checkout/database, and preserve uncommitted changes. Use a `codex/` branch for new work. Do not reset, stash or overwrite someone else's active work to make a pull succeed.
 
+Keep each change on its own branch and open a pull request targeting `main`. Do not push commits directly to `main`; merge changes through their PRs. When a checkout contains other active work, use an isolated checkout or worktree and include only the files and changes intended for that PR.
+
 Use Node 22 or later and the pinned dependencies in `package-lock.json`:
 
 ```sh

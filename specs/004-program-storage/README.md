@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: complete
 created: 2026-12-20
 priority: high
 tags:
@@ -10,12 +10,14 @@ depends_on:
 - '002'
 parent: '001'
 created_at: 2026-12-20T21:19:25.958761Z
-updated_at: 2026-12-20T22:24:48.901476Z
+updated_at: 2026-12-20T22:28:24.844582Z
+completed_at: 2026-12-20T22:28:24.844582Z
 transitions:
 - status: in-progress
   at: 2026-12-20T22:13:40.441038Z
+- status: complete
+  at: 2026-12-20T22:28:24.844582Z
 ---
-
 # Persist runs and protect legacy records
 
 ## Overview
@@ -36,7 +38,7 @@ Publishing the client, destructive backfill or sending old device journals to th
 ## Acceptance criteria
 
 - [x] Rollback SQL fixtures verify legacy reads, week five, duplicate runs, bad IDs, unknown fields, oversize records, stale revisions and retry. Anonymous, unrelated and removed users cannot access the rows. A member can edit the plan but cannot read another journal.
-- [ ] Two simultaneous upgrade requests create one run. A simulated failure leaves the original usable. A long program spanning multiple records loads its current week without loading full history.
+- [x] Two simultaneous upgrade requests create one run. A simulated failure leaves the original usable. A long program spanning multiple records loads its current week without loading full history.
 
 ## Reference
 
@@ -48,4 +50,4 @@ The [storage contract](../../docs/PROGRAM_STORAGE.md) documents the proposed for
 
 ## Handoff
 
-The local rollback suites and parity fixtures passed. Verify the two-session race on PostgreSQL 17 and the browser suite before closing.
+On [PR #6](https://github.com/sarakjohnson/in-the-bank/pull/6), [PostgreSQL 17](https://github.com/sarakjohnson/in-the-bank/actions/runs/50688332854) passed five rollback suites, 62 validator comparisons, three legacy projections and the two-session race. Exactly one run committed. [CI](https://github.com/sarakjohnson/in-the-bank/actions/runs/50688332784) passed 71 Node tests, artwork, build, Chromium and WebKit. Verify role ownership and real Supabase Auth on staging before enabling writes in 005.

@@ -171,23 +171,6 @@
     return freeze({ householdId, settings, run });
   }
 
-  // Resolve only the menu. Leave portions, grocery allocation and progress to the engine.
-  function resolveWeeks({ run, settings }) {
-    let previousDinner;
-    return run.weeks.map(week => ({
-      id: week.id,
-      days: week.days.map(({ id, definition }) => {
-        const day = { ...definition, id, ...run.meals[id], variations: { ...definition.variations, ...run.variations[id] } };
-        if (day.lunch === 'auto' || day.lunch === 'leftover') {
-          if (!previousDinner) day.lunch = 'salad';
-          else day.lunch = settings.lunch > 0 && previousDinner.kind !== 'takeout' ? 'leftover' : 'backup';
-        }
-        previousDinner = run.catalog.recipes[day.dinner];
-        return day;
-      })
-    }));
-  }
-
   // Wellness follows the account. An active household or a matching date alone
   // is never evidence of origin. Only a confirmed legacy run may claim an entry.
   function adaptPrivate(userId, snapshot, { program, sourceHouseholdId = null } = {}) {
@@ -212,7 +195,7 @@
     return freeze(result);
   }
 
-  const api = { createPrograms, appendWeeks, repeatRun, resolveWeeks, adaptPrivate };
+  const api = { createPrograms, appendWeeks, repeatRun, resolveWeeks: Engine.resolveWeeks, adaptPrivate };
   if (node) module.exports = api;
   else root.BankPrograms = api;
 })(globalThis);

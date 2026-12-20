@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: complete
 created: 2026-12-20
 priority: high
 tags:
@@ -8,10 +8,13 @@ tags:
 - work
 parent: '001'
 created_at: 2026-12-20T21:17:57.738400Z
-updated_at: 2026-12-20T21:46:09.892509Z
+updated_at: 2026-12-20T21:50:32.844473Z
+completed_at: 2026-12-20T21:50:32.844473Z
 transitions:
 - status: in-progress
   at: 2026-12-20T21:41:04.915561Z
+- status: complete
+  at: 2026-12-20T21:50:32.844473Z
 ---
 
 # Define templates, active runs and stable day IDs
@@ -48,4 +51,4 @@ Storage writes, data migration, calendar scheduling or a new user interface.
 
 ## Handoff
 
-Verify the browser suite in CI. Local loopback was unavailable. Spec 003 can use `resolveWeeks` for the ordered menu. Spec 004 owns persisted run IDs, revisions and upgrade transactions.
+[PR #4](https://github.com/sarakjohnson/in-the-bank/pull/4) passed [CI](https://github.com/sarakjohnson/in-the-bank/actions/runs/50684340786) on the implementation commit, including Chromium and WebKit. Spec 003 can use `resolveWeeks` for the ordered menu. Spec 004 owns persisted run IDs, revisions and upgrade transactions.

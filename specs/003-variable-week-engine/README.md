@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: complete
 created: 2026-12-20
 priority: high
 tags:
@@ -10,10 +10,13 @@ depends_on:
 - '002'
 parent: '001'
 created_at: 2026-12-20T21:19:25.928319Z
-updated_at: 2026-12-20T22:09:50.333004Z
+updated_at: 2026-12-20T22:13:15.674808Z
+completed_at: 2026-12-20T22:13:15.674808Z
 transitions:
 - status: in-progress
   at: 2026-12-20T22:07:08.782118Z
+- status: complete
+  at: 2026-12-20T22:13:15.674808Z
 ---
 
 # Calculate meals and progress for any week sequence
@@ -49,4 +52,4 @@ Rendering, database changes or inferring whether yesterday’s dinner was physic
 
 ## Handoff
 
-Unit tests and the build pass. Verify Chromium and WebKit in CI before proceeding.
+All 67 unit tests, the build and [Chromium and WebKit checks](https://github.com/sarakjohnson/in-the-bank/actions/runs/50686727069) passed on [PR #5](https://github.com/sarakjohnson/in-the-bank/pull/5). All 2,028 reset dinner swaps across three lunch settings matched legacy signatures and portions. Spec 004 can use the stable run and week IDs.

@@ -1,0 +1,39 @@
+---
+status: planned
+created: 2026-12-20
+priority: high
+tags:
+- v0.3.0
+- engine
+- work
+depends_on:
+- '002'
+parent: '001'
+created_at: 2026-12-20T21:19:25.928319Z
+updated_at: 2026-12-20T21:19:25.928319Z
+---
+
+# Calculate meals and progress for any week sequence
+
+## Overview
+
+The fixed offsets and final-day cutoff disagree about Day 27. In a trial extension, lunch used leftovers while the last dinner reserved none.
+
+## Requirements
+
+- [ ] Derive indexes, total days, week boundaries, breakfast defaults and themes from resolved slots. Keep calendar dates out of advancement. Complete only the current day and reopen any completed day without deleting later work.
+- [ ] Make meal lookup, portions, dinner moves, prep inputs, purchases and shopping signatures operate on actual weeks. Moves keep variations with dinner and leave manual lunches and private entries in place.
+- [ ] Reserve lunch only when the next scheduled slot uses that dinner. Respect takeout, explicit lunches, zero reserves and the true last day. Recalculate both affected weeks without counting the same lunch twice.
+
+## Non-goals
+
+Rendering, database changes or inferring whether yesterday’s dinner was physically cooked.
+
+## Acceptance criteria
+
+- [ ] Compare the four original weeks against existing engine tests. Check 1, 7, 8, 26, 27, 33 and 365 days, including a one-day last week and an invalid destination.
+- [ ] Two dinner portions plus one automatic lunch yields three on an open Day 26 when Day 27 is added. Substituting a manual lunch yields two. Swapping across weeks flags only changed lists.
+
+## Reference
+
+`engine.js` (`whichWeek`, `planProgress`, `meal`, `servings`, `moveDinner`, `aggregate`, `shoppingStatus`), `tests/engine.test.cjs`. Pure calculations only.

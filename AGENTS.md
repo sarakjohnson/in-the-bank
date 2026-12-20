@@ -1,5 +1,9 @@
 # In the Bank development instructions
 
+## Work tracking
+
+- For roadmap work, start with `node specs/next.cjs` and [the LeanSpec index](specs/README.md). Use `node specs/next.cjs <id>` for direct links and `leanspec view <id>` for the selected brief. Keep status, evidence and a short handoff in that folder. Read the required project guidance before changing behavior.
+
 ## Product and scope
 
 - Continue the supplied vanilla HTML/CSS/JavaScript PWA; follow the adopted palette, Plus Jakarta Sans typography and phone-first patterns in `design/`, `docs/DESIGN_SYSTEM.md` and `docs/UX_PATTERNS.md`. Prefer small modules and browser APIs over frameworks or runtime dependencies.

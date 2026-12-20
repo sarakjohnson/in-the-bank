@@ -1,0 +1,26 @@
+name: Program storage QA
+on:
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - 'program*.js'
+      - 'engine.js'
+      - 'state.js'
+      - 'data.js'
+      - 'tests/support/program-parity.cjs'
+      - 'scripts/test-program-storage.sh'
+      - '.github/workflows/program-storage.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: bash scripts/test-program-storage.sh

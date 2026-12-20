@@ -153,7 +153,7 @@
       };
       return freeze({ householdId, settings: settings(data), run });
     }
-    return { reset, start, adaptHousehold };
+    return { reset, start, adaptHousehold, validateWeeks: weeks => validateWeeks(weeks, pinned) };
   }
 
   function appendWeeks(program, input) {

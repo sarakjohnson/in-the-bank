@@ -2,6 +2,8 @@
 
 A phone-first pescatarian meal-planning and wellness PWA. This v0.2.0-beta.5 continues the supplied v0.1 application: the adopted pastel botanical design, 40 recipes/components and the 26-day household meal sequence. The app keeps its vanilla HTML/CSS/JavaScript architecture and uses the official Supabase SDK for sign-in and authorized household/private persistence.
 
+With the `leanspec` CLI installed, run `node specs/next.cjs` to see active and ready work in the [LeanSpec queue](specs/README.md). Start work branches from the latest `main` and include spec updates in the same PR as the change.
+
 ## Run and validate
 
 Use Node 22 or later (CI uses 24). Install dependencies, then build and validate:

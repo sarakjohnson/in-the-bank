@@ -18,15 +18,43 @@
   const whichWeek = i => i >= 22 ? 3 : i >= 15 ? 2 : i >= 8 ? 1 : 0;
   const bankCount = bank => [...dates].filter(d => bank?.[d] === true).length;
   // Date keys are stable legacy identifiers for plan slots, not deadlines.
-  function planProgress(completed = {}) {
-    const next = [...dates].findIndex(d => completed[d] !== true);
-    return { index: next < 0 ? DAYS - 1 : next, complete: next < 0, completed: bankCount(completed) };
+  function progressFor(ids, completed = {}) {
+    const next = ids.findIndex(id => completed[id] !== true);
+    return { index: next < 0 ? ids.length - 1 : next, complete: next < 0, completed: ids.filter(id => completed[id] === true).length };
+  }
+  const planProgress = completed => progressFor([...dates], completed);
+  function toggleCompletion(completed, id, current) {
+    if (completed[id] !== true && id !== current) throw Error('Complete the current plan day first');
+    return { ...completed, [id]: completed[id] !== true };
   }
   function togglePlanDay(state, i) {
     if (!Number.isInteger(i) || i < 0 || i >= DAYS) throw Error('Invalid plan day');
     const completed = state.completed || {}, progress = planProgress(completed);
-    if (completed[key(i)] !== true && (progress.complete || i !== progress.index)) throw Error('Complete the current plan day first');
-    return { ...state, version: Math.max(2, state.version), completed: { ...completed, [key(i)]: completed[key(i)] !== true } };
+    const next = toggleCompletion(completed, key(i), key(progress.index));
+    return { ...state, version: Math.max(2, state.version), completed: next };
+  }
+
+  function automaticLunch(previousDinner, reserved) {
+    if (!previousDinner) return 'salad';
+    return reserved > 0 && previousDinner.kind !== 'takeout' ? 'leftover' : 'backup';
+  }
+  function portions(settings, type, nextLunch) {
+    if (type === 'breakfast') return settings.breakfast;
+    if (type === 'lunch') return Math.max(1, settings.lunch);
+    return settings.dinner + (nextLunch === 'leftover' ? settings.lunch : 0);
+  }
+  function signatureFor(pantry, ingredients, manual = []) {
+    const stocked = new Set(pantry.map(name => name.toLowerCase()));
+    return JSON.stringify([ingredients.filter(row => !stocked.has(row[2].toLowerCase())), manual]);
+  }
+  function shoppingResult(saved, signature) {
+    const changed = !!saved && saved.signature !== signature;
+    return { status: saved && !changed ? saved.status : 'needed', changed: changed && saved.status !== 'needed' };
+  }
+  function shoppingEntry(status, signature) {
+    if (!['needed', 'ordered', 'done'].includes(status)) throw Error('Invalid shopping status');
+    if (!text(signature, 100000)) throw Error('The shopping list is too large to save its status');
+    return { status, signature };
   }
 
   function chunks(lines, max = 1000) {
@@ -72,13 +100,15 @@
 
   function createEngine(recipes, dinners) {
     const all = dinners.flat();
+    let offset = 0;
+    const indexes = dinners.map(week => week.map(() => offset++));
     const getRecipe = id => {
       if (!own(recipes, id)) throw Error(`Unknown recipe: ${id}`);
       return recipes[id];
     };
     const weekDays = week => {
       if (!Number.isInteger(week) || !dinners[week]) throw Error('Invalid week');
-      return dinners[week].map((_, j) => OFFSETS[week] + j);
+      return indexes[week].slice();
     };
     const defBreakfast = i => ['hash', 'yogurt', 'oats', 'yogurt', 'oats', 'yogurt', 'scramble'][dayDate(i).getDay()];
     function meal(state, i, type) {
@@ -86,14 +116,11 @@
       if (type === 'dinner') return override || all[i];
       if (type === 'breakfast') return override || defBreakfast(i);
       if (override && override !== 'leftover') return override;
-      const eligible = i > 0 && getRecipe(meal(state, i - 1, 'dinner')).kind !== 'takeout' && state.lunch > 0;
-      return eligible ? 'leftover' : i === 0 ? 'salad' : 'backup';
+      return automaticLunch(i > 0 ? getRecipe(meal(state, i - 1, 'dinner')) : null, state.lunch);
     }
     function servings(state, i, type) {
-      if (type === 'breakfast') return state.breakfast;
-      if (type === 'lunch') return Math.max(1, state.lunch);
-      const reserve = i < DAYS - 1 && getRecipe(meal(state, i, 'dinner')).kind !== 'takeout' && meal(state, i + 1, 'lunch') === 'leftover';
-      return state.dinner + (reserve ? state.lunch : 0);
+      const nextLunch = type === 'dinner' && i + 1 < all.length ? meal(state, i + 1, 'lunch') : null;
+      return portions(state, type, nextLunch);
     }
     // Both occupied slots exchange dinners; lunches remain derived from their
     // preceding dinner unless explicitly overridden. Never move private/day data.
@@ -146,19 +173,16 @@
       return consolidate(ingredients);
     }
     function shoppingSignature(state, week) {
-      const pantry = new Set(state.pantry.map(name => name.toLowerCase()));
-      return JSON.stringify([aggregate(state, week).filter(row => !pantry.has(row[2].toLowerCase())), state.manual[week] || []]);
+      return signatureFor(state.pantry, aggregate(state, week), state.manual[week]);
     }
     function shoppingStatus(state, week) {
       const saved = state.shopping?.[week];
-      const changed = !!saved && saved.signature !== shoppingSignature(state, week);
-      return { status: saved && !changed ? saved.status : 'needed', changed: changed && saved.status !== 'needed' };
+      return shoppingResult(saved, saved && shoppingSignature(state, week));
     }
     function setShoppingStatus(state, week, status) {
-      if (!Number.isInteger(week) || week < 0 || week > 3 || !['needed', 'ordered', 'done'].includes(status)) throw Error('Invalid shopping status');
-      const signature = shoppingSignature(state, week);
-      if (!text(signature, 100000)) throw Error('The shopping list is too large to save its status');
-      return { ...state, version: 3, completed: state.completed || {}, shopping: { ...state.shopping, [week]: { status, signature } } };
+      if (!Number.isInteger(week) || week < 0 || week > 3) throw Error('Invalid shopping status');
+      const entry = shoppingEntry(status, shoppingSignature(state, week));
+      return { ...state, version: 3, completed: state.completed || {}, shopping: { ...state.shopping, [week]: entry } };
     }
     function validImport(s) {
       try {
@@ -237,7 +261,120 @@
     }
     return { weekDays, defBreakfast, meal, servings, moveDinner, recipeServings, expand, aggregate, shoppingSignature, shoppingStatus, setShoppingStatus, validImport, householdSnapshot, validateCatalog, stepReferences };
   }
-  const api = { createEngine, dayDate, key, todayIndex, whichWeek, bankCount, planProgress, togglePlanDay, chunks, consolidate, START, DAYS, OFFSETS };
+  // Resolve only the menu. Leave portions, grocery allocation and progress to the engine.
+  function resolveWeeks({ run, settings }) {
+    let previousDinner;
+    return run.weeks.map(week => ({
+      id: week.id,
+      days: week.days.map(({ id, definition }) => {
+        const day = { ...definition, id, ...run.meals[id], variations: { ...definition.variations, ...run.variations[id] } };
+        if (day.lunch === 'auto' || day.lunch === 'leftover') {
+          day.lunch = automaticLunch(previousDinner, settings.lunch);
+        }
+        previousDinner = run.catalog.recipes[day.dinner];
+        return day;
+      })
+    }));
+  }
+
+  // Each engine reads one immutable program. Edits return a new program for the
+  // next calculation. Display indexes never become storage keys.
+  function createProgramEngine(program) {
+    const { run, settings } = program;
+    const weeks = resolveWeeks(program);
+    const days = [], weekOf = [], defaults = run.weeks.flatMap(week => week.days);
+    const indexes = weeks.map((week, w) => week.days.map(day => {
+      weekOf.push(w);
+      return days.push(day) - 1;
+    }));
+    const { expand } = createEngine(run.catalog.recipes, []);
+    const progress = progressFor(days.map(day => day.id), run.completed);
+    const dayAt = i => {
+      if (!Number.isInteger(i) || !days[i]) throw Error('Invalid plan day');
+      return days[i];
+    };
+    const weekId = w => {
+      if (!Number.isInteger(w) || !weeks[w]) throw Error('Invalid week');
+      return weeks[w].id;
+    };
+    const weekDays = w => { weekId(w); return indexes[w].slice(); };
+    const whichWeek = i => { dayAt(i); return weekOf[i]; };
+    const meal = (i, type) => {
+      if (!['breakfast', 'lunch', 'dinner'].includes(type)) throw Error('Invalid meal');
+      return dayAt(i)[type];
+    };
+    const servings = (i, type) => {
+      meal(i, type);
+      return portions(settings, type, days[i + 1]?.lunch);
+    };
+
+    function edit(fields) {
+      return Object.freeze({ ...program, run: Object.freeze({ ...run, ...fields }) });
+    }
+    function togglePlanDay(i) {
+      const completed = toggleCompletion(run.completed, dayAt(i).id, days[progress.index].id);
+      return edit({ completed: Object.freeze(completed) });
+    }
+    function moveDinner(from, to) {
+      const source = dayAt(from), target = dayAt(to);
+      if (from === to) return program;
+      const meals = { ...run.meals }, variations = { ...run.variations };
+      for (const [slot, other] of [[source, target], [target, source]]) {
+        meals[slot.id] = Object.freeze({ ...meals[slot.id], dinner: other.dinner });
+        // An empty override explicitly clears a destination template variation.
+        variations[slot.id] = Object.freeze({ ...variations[slot.id], dinner: other.variations.dinner || '' });
+      }
+      return edit({ meals: Object.freeze(meals), variations: Object.freeze(variations) });
+    }
+    function inputs(w) {
+      const meals = [];
+      for (const i of weekDays(w)) {
+        for (const type of ['breakfast', 'lunch', 'dinner']) {
+          const recipeId = meal(i, type);
+          if (recipeId === 'leftover') continue;
+          meals.push({ dayId: days[i].id, type, recipeId, servings: servings(i, type), variation: days[i].variations[type] || '' });
+        }
+      }
+      return meals;
+    }
+    const ingredients = rows => consolidate(rows.flatMap(row => expand(row.recipeId, row.servings, row.variation)));
+    const aggregate = w => ingredients(inputs(w));
+    function prepInputs(w) {
+      const id = weekId(w), meals = inputs(w);
+      return { weekId: id, meals, ingredients: ingredients(meals), checks: run.prep[id] || {} };
+    }
+    function groceryRows(w) {
+      const id = weekId(w), checks = run.purchased[id] || {};
+      const pantry = new Set(settings.pantry.map(name => name.toLowerCase()));
+      const rows = aggregate(w).map(([quantity, unit, name]) =>
+        ({ name, unit, quantity, key: name + '|' + unit + '|' + Number(quantity.toFixed(2)) }));
+      (run.manual[id] || []).forEach((name, i) => rows.push({ name, key: 'manual:' + i, manual: true }));
+      return rows.map(row => ({ ...row, purchased: checks[row.key] === true, stocked: pantry.has(row.name.toLowerCase()) }));
+    }
+    function setCheck(w, field, key, checked) {
+      const id = weekId(w);
+      if (!['purchased', 'prep'].includes(field) || !text(key, 240) || typeof checked !== 'boolean') throw Error('Invalid check');
+      const checks = Object.freeze({ ...run[field][id], [key]: checked });
+      return edit({ [field]: Object.freeze({ ...run[field], [id]: checks }) });
+    }
+    const shoppingSignature = w => signatureFor(settings.pantry, aggregate(w), run.manual[weekId(w)]);
+    function shoppingStatus(w) {
+      const saved = run.shopping[weekId(w)];
+      return shoppingResult(saved, saved && shoppingSignature(w));
+    }
+    function setShoppingStatus(w, status) {
+      const id = weekId(w), entry = shoppingEntry(status, shoppingSignature(w));
+      return edit({ shopping: Object.freeze({ ...run.shopping, [id]: Object.freeze(entry) }) });
+    }
+    return {
+      totalDays: days.length, weekCount: weeks.length, weekDays, weekId, whichWeek,
+      dayId: i => dayAt(i).id, theme: i => dayAt(i).theme, defBreakfast: i => { dayAt(i); return defaults[i].definition.breakfast; },
+      planProgress: () => ({ ...progress }), togglePlanDay, meal, servings, moveDinner,
+      aggregate, prepInputs, groceryRows, setCheck, shoppingSignature, shoppingStatus, setShoppingStatus
+    };
+  }
+
+  const api = { createEngine, createProgramEngine, resolveWeeks, dayDate, key, todayIndex, whichWeek, bankCount, planProgress, togglePlanDay, chunks, consolidate, START, DAYS, OFFSETS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BankEngine = api;
 })(globalThis);

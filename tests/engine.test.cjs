@@ -354,3 +354,126 @@ test('malformed and incompatible imports are rejected before touching live data'
   for (const change of changes) { const s = household(); change(s); assert.equal(engine.validImport(s), false); }
   for (const s of [null, [], {}, 3]) assert.equal(engine.validImport(s), false);
 });
+
+const { createPrograms, appendWeeks, adaptPrivate } = require('../programs.js');
+const programs = createPrograms({ recipes, dinners });
+const plan = B.createProgramEngine;
+function customWeek(id, length, overrides = {}) {
+  return { id, days: Array.from({ length }, (_, i) => ({
+    id: id + '-' + i, breakfast: 'chia', lunch: 'auto', dinner: 'd0', variations: {}, theme: 'Custom', ...overrides
+  })) };
+}
+function customPlan(weeks) {
+  return programs.start('home', 'test', { ...programs.reset, id: 'custom', weeks });
+}
+
+test('resolved weeks match every original meal, portion, shopping signature and prep ingredient', () => {
+  const edited = engine.moveDinner({ ...household(), breakfast: 2, lunch: 3, meals: { [B.key(0)]: { breakfast: 'yogurt' } }, pantry: ['salt'],
+    manual: { 2: ['test'] }, variations: { [B.key(3)]: { dinner: 'Tofu' } } }, 3, 16);
+  for (const s of [household(), edited, { ...edited, lunch: 0 }]) {
+    const e = plan(programs.adaptHousehold('home', s));
+    for (let w = 0; w < 4; w++) {
+      assert.deepEqual(e.weekDays(w), engine.weekDays(w));
+      assert.deepEqual(e.aggregate(w), engine.aggregate(s, w));
+      assert.deepEqual(e.prepInputs(w).ingredients, engine.aggregate(s, w));
+      assert.equal(e.shoppingSignature(w), engine.shoppingSignature(s, w));
+      for (const i of e.weekDays(w)) {
+        assert.equal(e.whichWeek(i), w);
+        assert.equal(e.defBreakfast(i), engine.defBreakfast(i));
+        for (const type of ['breakfast', 'lunch', 'dinner']) {
+          assert.equal(e.meal(i, type), engine.meal(s, i, type));
+          assert.equal(e.servings(i, type), engine.servings(s, i, type));
+        }
+      }
+    }
+  }
+});
+
+test('arbitrary week lengths drive lookup, completion, reopening and bounds without dates', () => {
+  for (const count of [1, 7, 8, 26, 27, 33, 365]) {
+    const weeks = Array.from({ length: Math.ceil(count / 7) }, (_, i) => customWeek('w' + i, Math.min(7, count - i * 7)));
+    let program = customPlan(weeks), e = plan(program);
+    const last = count - 1, finalWeek = weeks.length - 1;
+    assert.equal(e.totalDays, count);
+    assert.equal(e.weekCount, weeks.length);
+    assert.deepEqual(e.weekDays(finalWeek), weeks[finalWeek].days.map((_, i) => finalWeek * 7 + i));
+    assert.equal(e.whichWeek(last), finalWeek);
+    assert.equal(e.defBreakfast(last), 'chia');
+    assert.equal(e.theme(last), 'Custom');
+    assert.equal(e.servings(last, 'dinner'), 2);
+    if (count > 1) assert.throws(() => e.togglePlanDay(1), /current/);
+    for (const i of [-1, count, 0.5, '0']) {
+      assert.throws(() => e.moveDinner(0, i));
+      assert.throws(() => e.togglePlanDay(i));
+      assert.throws(() => e.whichWeek(i));
+    }
+    assert.throws(() => e.aggregate(weeks.length));
+    for (let i = 0; i < count; i++) {
+      assert.deepEqual(e.planProgress(), { index: i, completed: i, complete: false });
+      program = e.togglePlanDay(i);
+      e = plan(program);
+    }
+    assert.deepEqual(e.planProgress(), { index: last, completed: count, complete: true });
+    const reopened = plan(e.togglePlanDay(0));
+    assert.deepEqual(reopened.planProgress(), { index: 0, completed: last, complete: false });
+    assert.equal(plan(reopened.togglePlanDay(0)).planProgress().complete, true);
+  }
+});
+
+test('extending the reset reserves Day 27 lunch once in Week 4 only when actually used', () => {
+  for (const [dinner, lunch, reserve, expectedLunch, portions] of [
+    ['d0', 'auto', 1, 'leftover', 3], ['d0', 'salad', 1, 'salad', 2],
+    ['d0', 'auto', 0, 'backup', 2], ['d2', 'auto', 1, 'backup', 2]
+  ]) {
+    const s = { ...household(), lunch: reserve, meals: { [B.key(25)]: { dinner } } };
+    const original = programs.adaptHousehold('home', s);
+    assert.equal(plan(original).servings(25, 'dinner'), 2);
+    const e = plan(appendWeeks(original, [customWeek('extra', 1, { lunch, dinner: 'cakes' })]));
+    assert.equal(e.servings(25, 'dinner'), portions);
+    assert.equal(e.meal(26, 'lunch'), expectedLunch);
+    assert.equal(e.servings(26, 'dinner'), 2);
+    assert.equal(e.prepInputs(4).meals.some(m => m.type === 'lunch'), expectedLunch !== 'leftover');
+    assert.ok(!e.aggregate(4).some(row => row[2] === 'dry lentils'));
+    if (dinner === 'd0') assert.equal(e.aggregate(3).find(row => row[2] === 'dry lentils')[0], portions / 2);
+  }
+  const extended = appendWeeks(programs.start('home', 'reset'), [customWeek('more', 7)]);
+  assert.equal(plan(extended).servings(25, 'dinner'), 3);
+});
+
+test('swapping across weeks carries template variations, preserves checks and flags only changed lists', () => {
+  const first = customWeek('one', 1, { dinner: 'tacos', variations: { dinner: 'Tofu' } });
+  let p = customPlan([first, customWeek('mid', 2), customWeek('end', 1, { lunch: 'salad', dinner: 'd2' })]);
+  for (let w = 0; w < 3; w++) p = plan(p).setShoppingStatus(w, 'done');
+  const key = plan(p).groceryRows(1)[0].key;
+  p = plan(p).setCheck(1, 'purchased', key, true);
+  p = plan(p).setCheck(1, 'prep', 'rice', true);
+  const moved = plan(p).moveDinner(0, 3), e = plan(moved);
+  assert.equal(e.meal(1, 'lunch'), 'backup');
+  assert.equal(e.meal(3, 'lunch'), 'salad');
+  assert.equal(e.prepInputs(2).meals.at(-1).variation, 'Tofu');
+  assert.equal(e.prepInputs(0).meals.at(-1).variation, '');
+  assert.deepEqual([0, 1, 2].map(w => e.shoppingStatus(w).changed), [true, true, true]);
+  assert.ok(e.groceryRows(1).find(row => row.key === key).purchased);
+  assert.deepEqual(e.prepInputs(1).checks, { rice: true });
+  assert.equal(e.prepInputs(0).checks.rice, undefined);
+  assert.equal(plan(p).meal(0, 'dinner'), 'tacos');
+  assert.throws(() => e.setCheck(3, 'prep', 'rice', true));
+  assert.throws(() => e.setShoppingStatus(0, 'invalid'));
+  assert.deepEqual(plan(e.moveDinner(0, 3)).aggregate(0), plan(p).aggregate(0));
+});
+
+test('unchanged neighboring lists and private links survive a distant dinner swap', () => {
+  const s = { ...household(), manual: { 1: ['Extra'] }, meals: { [B.key(8)]: { lunch: 'frozen' } } };
+  let p = programs.adaptHousehold('home', s);
+  p = appendWeeks(p, [customWeek('extra', 7)]);
+  for (let w = 0; w < 5; w++) p = plan(p).setShoppingStatus(w, 'ordered');
+  const history = program => adaptPrivate('user', { bank: { [B.key(7)]: true }, journal: { [B.key(7)]: { Mood: '3' } }, experiments: [] },
+    { sourceHouseholdId: 'home', program });
+  const moved = plan(p).moveDinner(7, 26), e = plan(moved);
+  assert.deepEqual(history(moved), history(p));
+  assert.deepEqual([0, 1, 2, 3, 4].map(w => e.shoppingStatus(w).changed), [true, false, false, false, true]);
+  assert.equal(e.meal(8, 'lunch'), 'frozen');
+  assert.equal(e.shoppingStatus(1).status, 'ordered');
+  assert.equal(e.groceryRows(1).at(-1).name, 'Extra');
+  assert.equal(e.prepInputs(4).meals.find(m => m.type === 'dinner').recipeId, 'chili');
+});

@@ -1,0 +1,16 @@
+{
+  "specsDir": "specs",
+  "draftStatus": {
+    "enabled": true
+  },
+  "validation": {
+    "maxLines": 120,
+    "warnLines": 80,
+    "maxTokens": 2000,
+    "warnTokens": 1400
+  },
+  "features": {
+    "tokenCounting": true,
+    "dependencyGraph": true
+  }
+}

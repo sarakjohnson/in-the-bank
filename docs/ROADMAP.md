@@ -1,5 +1,7 @@
 # In the Bank roadmap
 
+See the [LeanSpec work queue](../specs/README.md) for deliverables, dependencies and acceptance criteria. The v0.3 sequence starts with reusable programs, then guided setup, portable AI menus and household recipe authoring. External household readiness can progress in parallel. The sections below provide product context and release goals.
+
 ## v0.1 Validate and prepare deployment
 
 Preserve the supplied application and botanical UI. Separate pure calculations from DOM code, correct leftover quantities and compatible-unit aggregation, validate persisted/imported state, whitelist household exports and preserve copied attribution. Establish automated domain and real-browser checks. Add scoped offline caching, visible failure states, a public-file build and GitHub Pages workflow. Commit the validated baseline without publishing it.

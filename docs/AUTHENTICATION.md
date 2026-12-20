@@ -104,3 +104,7 @@ Node tests cover account-scoped queues, offline retries, independent failures, c
 Before calling v0.2 complete: exercise two confirmed accounts on separate devices, add owner-facing member removal/invite revocation, provide account/data deletion and complete backup restoration. Use a new SQL migration for each server change. Do not weaken email confirmation or RLS to simplify testing.
 
 References: [Supabase publishable keys](https://supabase.com/docs/guides/getting-started/api-keys), [row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security), [Auth return URLs](https://supabase.com/docs/guides/auth/redirect-urls), [sessions](https://supabase.com/docs/guides/auth/sessions), [GitHub Actions secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
+
+## Proposed program storage
+
+[Spec 004 storage](PROGRAM_STORAGE.md) introduces an explicit, revision-checked upgrade to household v4 and private v2 with separately paged weeks. The migration is pending review and has not been applied to the hosted project. Keep legacy clients on the current contract until the upgraded writer and recovery flow are ready.

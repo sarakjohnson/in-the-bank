@@ -29,6 +29,9 @@ echo 'Browser and SQL fixtures agree'
 actor=00000000-0000-4000-8000-000000000001
 home=00000000-0000-4000-8000-000000000002
 sql <<SQL
+-- This cluster is network-isolated and destroyed on exit. The earlier
+-- rollback suites already verified that the shipping guard blocks upgrades.
+alter table public.itb_household_state disable trigger itb_hold_program_upgrade;
 insert into auth.users(id) values ('$actor');
 insert into public.itb_households(id,owner_id) values ('$home','$actor');
 insert into public.itb_memberships(user_id,household_id,role) values ('$actor','$home','owner');

@@ -85,6 +85,10 @@ For an already stuck Chrome tab, open DevTools → **Application → Service wor
 
 ## Sync, offline use and conflicts
 
+The queue fix is client-only. Each pending edit gets a unique device key under the existing account and household prefix, separated by household or wellness stream. The two-part snapshot remains readable for offline startup and older cached builds. A clean poll never rewrites it. The app saves a replacement draft before removing its predecessor and clears the acknowledged draft after saving the server revision. A valid dirty legacy snapshot is still recoverable.
+
+Competing drafts for the same stream stop automatic upload. Use **Export device recovery copy** in Settings before explicitly loading the server version. Treat this file as private because it can include this account’s unsynced check-ins. The household export remains separately whitelisted. If a draft or backup cannot be saved, keep the editing tab open and export the affected data. An older build cannot see the new draft keys. Update all open tabs before editing.
+
 Successful registration replaces the credential form with a focused **Check your email** screen, showing the confirmation next step and a return-to-sign-in button. The password field is removed. Registration failures retain a usable form and visibly focus the error. Password recovery uses the same clear confirmation pattern without revealing whether an address has an account.
 
 Household and private snapshots save and retry independently. Pending edits are persisted immediately; saves are debounced and other-device changes are checked about every 15 seconds while visible, or using Settings → Sync now. This is polling, not a realtime subscription. A conflicting revision keeps the device's edits, pauses that record's writes and displays recovery instructions. Export the device copy before explicitly choosing **Load server version**. There is no automatic field merge.

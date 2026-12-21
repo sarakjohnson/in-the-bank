@@ -4,6 +4,8 @@ The application is ready to package as static files; publishing is a separate ac
 
 ## Review and publish
 
+Before promotion, record the candidate review required by [AGENTS.md](../AGENTS.md). The current offline queue fix needs a fresh shell cache and no server change. Keep the proposed program migrations out of a legacy shell release. See [the upgrade hold](PROGRAM_STORAGE.md#upgrade-hold-and-historical-replay) for the forward migration and rollback test scope.
+
 The recipe-content schema and reviewed Week 1 payloads have been saved to Supabase separately from the shell. The local client integration (`recipe-content.js`, loaded before the authenticated application) must be released before the hosted app displays those database revisions. Its payload file in `recipes/` and SQL tests/migrations are not public website assets. This does not itself authorize a Git push or Pages publication.
 
 1. Review the implementation branch and run the README validation commands. Complete the checks in `docs/VALIDATION.md`, including hosted/device checks after publication.

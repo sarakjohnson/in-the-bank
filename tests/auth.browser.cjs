@@ -149,6 +149,45 @@ const signIn=async page=>{await page.locator('#auth-email').fill('synthetic@exam
       }finally{legacyValidator=false;workerSuffix='';await c.close()}
      }
     });
+    await check(name+': an idle tab and a worker update preserve offline portions and a private check-in',async()=>{
+     workerSuffix='-before-drafts';
+     const c=await browser.newContext({viewport:{width:375,height:844},isMobile:true,hasTouch:true});
+     try{
+      const editor=await c.newPage();
+      await editor.goto(url);await signIn(editor);
+      await editor.waitForFunction(()=>!!navigator.serviceWorker.controller);
+      const idle=await c.newPage();
+      await idle.goto(url);await idle.locator('#nav button').first().waitFor();
+      // Keep loopback online for the worker update. Only the SDK is offline.
+      await editor.bringToFront();
+      await editor.evaluate(()=>localStorage.setItem('fixture:offline','yes'));
+      await editor.locator('#settings').click();
+      await editor.locator('#s-dinner').fill('5');
+      await editor.locator('[data-a="savesettings"]').click();
+      await editor.locator('#nav [data-v="progress"]').click();
+      await editor.locator('.custom-note summary').click();
+      await editor.locator('#notes').fill('synthetic tab edit');
+      await editor.evaluate(()=>BankCloud.retry());
+      await editor.waitForFunction(()=>BankCloud.store.parts.household.dirty&&BankCloud.store.parts.wellness.dirty);
+      await editor.close();
+      await idle.bringToFront();
+      await idle.evaluate(()=>BankCloud.retry());
+      workerSuffix='-after-drafts';
+      await idle.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
+      await Promise.all([idle.waitForEvent('load'),idle.locator('[data-a="swupdate"]').click()]);
+      await idle.locator('#nav button').first().waitFor();
+      const read=()=>idle.evaluate(()=>{
+       const {household,wellness}=BankCloud.store.parts;
+       return [household.data.dinner,wellness.data.journal['2026-11-29']?.Notes,household.dirty,wellness.dirty];
+      });
+      assert.deepEqual(await read(),[5,'synthetic tab edit',true,true]);
+      await idle.waitForFunction(()=>!BankCloud.store.running);
+      await idle.evaluate(()=>{localStorage.removeItem('fixture:offline');return BankCloud.retry()});
+      await idle.waitForFunction(()=>!BankCloud.store.hasPending());
+      await idle.reload();await idle.locator('#nav button').first().waitFor();
+      assert.deepEqual(await read(),[5,'synthetic tab edit',false,false]);
+     }finally{workerSuffix='';await c.close()}
+    });
     await check(name+': shared completion and shopping refresh while private banking stays separate',async()=>{
      const c=await browser.newContext({viewport:{width:320,height:844},isMobile:true,hasTouch:true});
      try{

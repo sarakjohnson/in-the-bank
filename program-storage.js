@@ -130,7 +130,34 @@
       });
       return { shared, private: { userId: history.userId, header: personal, weeks: entries } };
     }
-    return { valid, project };
+    // Read only the documented shared projection. Missing historical settings
+    // mean that exact replay is unavailable, even when current settings exist.
+    function restoreArchive(row, weekRows, recipeRows) {
+      if (!exact(row, ['household_id','run_id','meta','week_count','revision','archived_household'])) {
+        throw Error('Invalid archive fields');
+      }
+      const { household_id: householdId, run_id: runId, meta, archived_household: header } = row;
+      const ctx = { householdId, runId };
+      const belongs = r => r.household_id === householdId && r.run_id === runId && revision(r.revision);
+      if (!revision(row.revision) || !valid('meta', meta, ctx) || header?.version !== 4 ||
+          header.activeRunId !== runId || !valid('household', header, ctx) ||
+          !Array.isArray(weekRows) || weekRows.length !== row.week_count || weekRows.length < meta.templateWeeks ||
+          !Array.isArray(recipeRows)) throw Error('Invalid or incomplete archive');
+      const reviewed = recipeRows.map(r => {
+        if (!exact(r, ['household_id','run_id','recipe_id','revision','content']) || !belongs(r)) throw Error('Invalid recipe pin');
+        return { recipe_id: r.recipe_id, revision: r.revision, content: r.content };
+      });
+      const weeks = weekRows.map((w, i) => {
+        if (!exact(w, ['household_id','run_id','position','revision','data']) || !belongs(w) ||
+            w.position !== i || !valid('week', w.data, ctx)) throw Error('Invalid archived week');
+        return structuredClone(w.data);
+      });
+      const first = runId + '/day/' + weeks[0].days[0].id;
+      if (weeks[0].meals[first]?.lunch === 'leftover') throw Error('No previous dinner');
+      const archive = Programs.createPrograms({ recipes, dinners, reviewed });
+      return archive.fromArchive(householdId, structuredClone(header), meta, weeks);
+    }
+    return { valid, project, restoreArchive };
   }
   const api = { createStorage };
   if (node) module.exports = api;

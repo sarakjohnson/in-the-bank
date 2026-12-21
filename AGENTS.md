@@ -34,6 +34,13 @@
 - King Soopers batches contain complete newline-separated ingredients and at most 1,000 JavaScript string characters including newlines. Reject an individually oversized line visibly; never truncate or split an ingredient.
 - Imported and loaded household data must pass schema validation. Treat unknown fields as invalid and preserve the previous data on failure.
 
+## Review every release candidate
+
+- Before promoting a candidate, applying release migrations or publishing, make a fresh assessment. Verify the remote candidate and deployed baseline SHAs, isolate the exact candidate and compare the full diff, built shell and database changes against the intended scope. Test the requirements independently of prior reviews and spec status.
+- Check each required job in `docs/VALIDATION.md` on the candidate SHA. Distinguish local runs, CI, hosted staging and real-device evidence. Mark missing, skipped, cancelled or blocked checks as unverified. Check what the tests actually exercise.
+- Try to disprove each material risk. Trace the affected path, reproduce with synthetic data, vary one condition at a time and compare with the baseline. Include failure and recovery paths such as concurrent tabs sharing storage, offline edits across updates, mixed client and schema versions, private data isolation and replay of saved history.
+- Record a dated assessment under `docs/release-reviews/` with both SHAs, evidence, limitations and a release or hold recommendation for each affected scope. Separate confirmed regressions, existing defects, ruled-out concerns and open questions. For each blocker, document impact, reproduction, the smallest corrective action and how to verify it. Recheck the final candidate after changes. Review never grants deployment approval.
+
 ## Verification and releases
 
 - Run `npm test`, `npm run build` and `npm run test:browser` for calculation, persistence, PWA or primary UI changes. Browser tests require Playwright and installed Chromium/WebKit; see README for setup. Do not add tests for purely cosmetic low-impact edits unless a regression warrants them.

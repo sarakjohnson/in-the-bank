@@ -83,3 +83,49 @@ test('record limits, exact fields, references and recipe variations fail closed'
     assert.equal(valid('week', { ...weeks[0], ...patch }, ctx), false);
   }
 });
+
+test('archived plans round-trip their own portions, pantry, shopping, checks and recipe pins',()=>{
+ const content=require('../recipes/week-1-content.json').cakes;
+ const pins=[{household_id:householdId,run_id:ctx.runId,recipe_id:'cakes',revision:1,content}];
+ const later=createStorage({recipes,dinners,reviewed:[{recipe_id:'cakes',revision:2,content:{...content,notes:'Later'}}]});
+ for(const lunch of [0,1]){
+  let prior=model.adaptHousehold(householdId,{...household(),lunch,pantry:['salt'],breakfast:2});
+  prior=createProgramEngine(prior).setShoppingStatus(0,'ordered');
+  prior=createProgramEngine(prior).setCheck(0,'prep','veg',true);
+  const {shared}=project(prior);
+  const run={household_id:householdId,run_id:ctx.runId,revision:3,week_count:4,meta:shared.meta,archived_household:shared.household};
+  const weeks=shared.weeks.map((data,position)=>({household_id:householdId,run_id:ctx.runId,position,revision:1,data}));
+  const replay=later.restoreArchive(...JSON.parse(JSON.stringify([run,weeks,pins])));
+  const engine=createProgramEngine(replay);
+  assert.equal(engine.servings(0,'dinner'),2+lunch);
+  assert.equal(engine.servings(0,'breakfast'),2);
+  assert.equal(engine.meal(1,'lunch'),lunch?'leftover':'backup');
+  assert.deepEqual(engine.shoppingStatus(0),{status:'ordered',changed:false});
+  assert.equal(engine.prepInputs(0).checks.veg,true);
+  assert.equal(replay.run.catalog.revisions.cakes,1);
+  assert.deepEqual(replay.run.aliases,prior.run.aliases);
+  assert.deepEqual(project(replay).shared,shared);
+  assert.ok(Object.isFrozen(replay.settings.pantry));
+  for(const bad of [null,{...shared.household,activeRunId:'run/test-household/other'},
+    {...shared.household,bank:{}},{...shared.household,lunch:-1}]){
+   assert.throws(()=>later.restoreArchive({...run,archived_household:bad},weeks,pins));
+  }
+  assert.throws(()=>later.restoreArchive(run,weeks.slice(1),pins));
+  assert.throws(()=>later.restoreArchive(run,weeks.toReversed(),pins));
+  assert.throws(()=>later.restoreArchive(run,weeks,[{...pins[0],run_id:'wrong'}]));
+  assert.throws(()=>later.restoreArchive(run,weeks.map(w=>({...w,household_id:'wrong'})),pins));
+ }
+});
+
+test('an archived repeat keeps its appended week and has no legacy aliases',()=>{
+ const prior=appendWeeks(model.start(householdId,'repeat'),[{id:'five',days:[{...model.reset.weeks[0].days[0],id:'extra'}]}]);
+ const {shared}=project(prior);
+ const scope={household_id:householdId,run_id:prior.run.id};
+ const run={...scope,revision:2,meta:shared.meta,archived_household:shared.household,week_count:5};
+ const rows=shared.weeks.map((data,position)=>({...scope,position,revision:1,data}));
+ const replay=createStorage({recipes,dinners}).restoreArchive(run,rows,[]);
+ assert.equal(createProgramEngine(replay).totalDays,27);
+ assert.deepEqual(replay.run.aliases,{});
+ assert.equal(replay.run.template.weeks.length,4);
+ assert.deepEqual(project(replay).shared,shared);
+});

@@ -153,7 +153,32 @@
       };
       return freeze({ householdId, settings: settings(data), run });
     }
-    return { reset, start, adaptHousehold, validateWeeks: weeks => validateWeeks(weeks, pinned) };
+    // The storage codec has validated the complete run, header, weeks and pins.
+    // Derive stable slots from the stored definitions, never today's calendar.
+    function fromArchive(householdId, header, meta, records) {
+      const runId = header.activeRunId;
+      const weeks = records.map(w => ({ id: w.id.slice(runId.length + 6), days: w.days }));
+      validateWeeks(weeks, pinned);
+      const template = pinTemplate({ version: 1, id: meta.templateId, revision: meta.templateRevision,
+        title: meta.title, mode: meta.mode, weeks: weeks.slice(0, meta.templateWeeks) }, pinned);
+      const run = { id: runId, template, catalog, weeks: slots(runId, weeks), aliases: {} };
+      if (runId === 'legacy/' + householdId) {
+        const expected = reset.weeks.flatMap(w => w.days.map(d => d.id));
+        const actual = template.weeks.flatMap(w => w.days.map(d => d.id));
+        if (template.id !== reset.id || actual.length !== expected.length || actual.some((k,i) => k !== expected[i])) {
+          throw Error('Invalid legacy archive');
+        }
+        run.aliases = Object.fromEntries(actual.map((key,i) => [Engine.key(i), runId + '/day/' + key]));
+      }
+      for (const field of ['meals','variations','completed']) {
+        run[field] = Object.fromEntries(records.flatMap(w => Object.entries(w[field])));
+      }
+      for (const field of ['purchased','prep','manual','shopping']) {
+        run[field] = Object.fromEntries(records.map(w => [w.id, w[field]]));
+      }
+      return freeze({ householdId, settings: settings(header), run });
+    }
+    return { reset, start, adaptHousehold, fromArchive, validateWeeks: weeks => validateWeeks(weeks, pinned) };
   }
 
   function appendWeeks(program, input) {

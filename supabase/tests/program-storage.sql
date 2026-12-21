@@ -1,5 +1,9 @@
 -- Synthetic compatibility, isolation and transactional recovery. Always roll back.
 begin;
+-- Exercise future writes in this transaction only. program-release.sql
+-- independently checks the default closed gate with both member roles.
+alter table public.itb_household_state disable trigger itb_hold_program_upgrade;
+alter table public.itb_wellness_state disable trigger itb_hold_program_upgrade;
 create function pg_temp.week(r text, suffix text) returns jsonb language sql as $$
  select jsonb_build_object('id',r||'/week/w'||suffix,'version',1,
  'days',jsonb_build_array(jsonb_build_object('id','d'||suffix,'breakfast','hash','lunch','auto','dinner','cakes','variations','{"dinner":"Smoky"}'::jsonb)),

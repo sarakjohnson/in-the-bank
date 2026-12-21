@@ -80,7 +80,7 @@
     onChange:(status,remote)=>store.setCallbacks(status,remote),
     retry:async()=>{await store.flush();await store.pull()},
     useServer:()=>store.useServer(),
-    recoveryCopy:()=>store.recoveryKey?localStorage.getItem(store.recoveryKey):null,
+    recoveryCopy:()=>store.recoveryCopy(),
     async invite(){const r=await client.rpc('itb_create_invite');if(r.error)throw r.error;return r.data;},
     async join(code){await store.flush();if(store.hasPending())throw Error('Sync or export your pending changes before joining.');const r=await client.rpc('itb_join_household',{invite_code:code.trim()});if(r.error)throw r.error;location.reload();},
     async signOut(){if(store.hasPending()&&!confirm('Some changes are still stored on this device for your account. Sign out now?'))return;const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;location.reload();}

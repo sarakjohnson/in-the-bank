@@ -148,3 +148,109 @@ test('dinner moves sync atomically and survive offline restore and revision conf
   }finally{restored.store.dispose()}
  }finally{a.store.dispose();b.store.dispose()}
 });
+
+test('a clean tab polling after an offline tab closes preserves both drafts through restart and retry',async()=>{
+ const a=fixture(), b=fixture({storage:a.storage});
+ a.api.write=async()=>{throw Error('offline')};
+ a.store.queue('household',{...household(),dinner:5});
+ a.store.queue('wellness',{...privateDefaults(),journal:{'2026-11-29':{Notes:'synthetic'}}});
+ await a.store.flush(); a.store.dispose();
+ const before=new Map(a.storage);
+ await b.store.flush(); await b.store.pull(); b.store.dispose();
+ assert.deepEqual(new Map(a.storage),before);
+ const c=fixture({storage:a.storage});
+ try {
+  assert.equal(c.store.parts.household.data.dinner,5);
+  assert.equal(c.store.parts.wellness.data.journal['2026-11-29'].Notes,'synthetic');
+  await c.store.flush();
+  assert.equal(c.records.household.data.dinner,5);
+  assert.equal(c.records.wellness.data.journal['2026-11-29'].Notes,'synthetic');
+  assert.equal(c.store.hasPending(),false);
+  assert.equal([...c.storage.keys()].filter(k=>k.includes(':draft:')).length,0);
+ } finally {c.store.dispose()}
+});
+
+test('parallel tabs edit separate streams, including a late acknowledgement and a stale cache writer',async()=>{
+ let finish;
+ const a=fixture({api:{write:()=>new Promise(resolve=>{finish=resolve})}}),b=fixture({storage:a.storage});
+ const stale=a.storage.get(a.store.metaKey);
+ a.store.queue('household',{...household(),dinner:5});
+ const saving=a.store.flush();
+ b.store.queue('wellness',{...privateDefaults(),bank:{'2026-11-29':true}});
+ finish(1);await saving;
+ assert.equal(JSON.parse(a.storage.get(a.store.metaKey)).wellness.dirty,true);
+ // Model an old cached build that still unconditionally writes its clean mirror.
+ a.storage.set(a.store.metaKey,stale);
+ a.store.dispose();b.store.dispose();
+ const c=fixture({storage:a.storage,initial:{household:{...household(),dinner:5},household_revision:1,wellness:privateDefaults(),wellness_revision:0}});
+ try {
+  assert.equal(c.store.parts.household.dirty,false);
+  assert.equal(c.store.parts.wellness.dirty,true);
+  assert.equal(c.store.parts.wellness.data.bank['2026-11-29'],true);
+  await c.store.flush();
+  assert.deepEqual(c.writes.map(w=>w.kind),['wellness']);
+ } finally {c.store.dispose()}
+});
+
+test('divergent drafts from two tabs remain exportable and require explicit resolution',async()=>{
+ const a=fixture(),b=fixture({storage:a.storage});
+ a.store.queue('household',{...household(),dinner:5});
+ b.store.queue('household',{...household(),dinner:7});
+ await a.store.flush();await b.store.flush();
+ a.store.dispose();b.store.dispose();
+ assert.equal(a.writes.length+b.writes.length,0);
+ const c=fixture({storage:a.storage});
+ try{
+  assert.equal(c.store.conflicts.household,true);
+  const backup=JSON.parse(c.store.recoveryCopy());
+  assert.deepEqual(backup.household.map(p=>p.data.dinner).sort(),[5,7]);
+  await c.store.flush();assert.equal(c.writes.length,0);
+  await c.store.useServer();
+  assert.equal(c.store.hasPending(),false);
+  const restored=fixture({storage:c.storage});
+  assert.equal(restored.store.hasPending(),false);
+  restored.store.dispose();
+ }finally{c.store.dispose()}
+});
+
+test('server resolution cannot discard a draft made in another tab during the refresh',async()=>{
+ const a=fixture(),b=fixture({storage:a.storage});
+ try{
+  const read=a.api.read;
+  a.api.read=async k=>{
+   if(k==='wellness')b.store.queue('household',{...household(),dinner:6});
+   return read(k);
+  };
+  await assert.rejects(a.store.useServer(),/New edits/);
+  const c=fixture({storage:a.storage});
+  assert.equal(c.store.parts.household.data.dinner,6);
+  c.store.dispose();
+ }finally{a.store.dispose();b.store.dispose()}
+});
+
+test('a dirty legacy tab and a new draft survive a mixed-version restart',()=>{
+ const a=fixture();
+ const older=JSON.parse(a.storage.get(a.store.metaKey));
+ a.store.queue('household',{...household(),dinner:5});
+ a.store.dispose();
+ older.household.dirty=true;older.household.data.dinner=4;
+ a.storage.set(a.store.metaKey,JSON.stringify(older));
+ const b=fixture({storage:a.storage});
+ try{
+  assert.equal(b.store.conflicts.household,true);
+  assert.deepEqual(JSON.parse(b.store.recoveryCopy()).household.map(p=>p.data.dinner).sort(),[4,5]);
+ }finally{b.store.dispose()}
+});
+
+test('an unreadable draft is backed up before its valid mirror is recovered',()=>{
+ const a=fixture();
+ a.store.queue('household',{...household(),dinner:6});a.store.dispose();
+ const key=[...a.storage.keys()].find(k=>k.includes(':draft:household:'));
+ a.storage.set(key,'truncated');
+ const b=fixture({storage:a.storage});
+ try{
+  assert.match(b.store.recoveryCopy(),/truncated/);
+  assert.equal(b.store.parts.household.data.dinner,6);
+  assert.equal(b.store.parts.household.dirty,true);
+ }finally{b.store.dispose()}
+});

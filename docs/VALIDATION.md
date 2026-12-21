@@ -179,3 +179,11 @@ The GitHub environment `itb-staging` accepts only the branch `codex/release-cand
 Reserve these accounts for automation. They use random `itb-<uuid>@example.invalid` addresses and a server-managed `itb_staging_fixture` marker. The runner verifies the IDs and markers using normal sign-in. A and C own separate test households. B starts with C, joins A for the shared journey and returns to C for the revocation test. All writes use ordinary session permissions and revision checks. The runner resets only the synthetic snapshots before and after the exercise. It refuses to reset upgraded records. The next run repeats preparation if the previous runner was interrupted. Keep the hosted job serialized and avoid simultaneous manual runs on the same fixtures.
 
 On failure, check the reported stage and source line. Keep credentials, callback links, raw logs, notes, invite codes and browser storage out of issues and artifacts. A successful check covers the candidate's existing snapshot client. It does not authorize a production migration, enable the newer program client or replace two-device acceptance.
+
+## Pre-release review and regression checks
+
+Follow the release review in [AGENTS.md](../AGENTS.md) before promotion. Record the exact candidate, deployed baseline and result in [release reviews](release-reviews/). Separate the shell decision from any database rollout.
+
+- `tests/sync.test.cjs` covers idle polling, independent streams, late acknowledgements, multi-tab conflicts, older cached writers and explicit resolution. The authenticated browser suite closes the offline editor, polls from another tab, activates an updated worker, reloads and verifies both edits after reconnect.
+- `supabase/tests/program-release.sql` checks the default upgrade hold for owner and member, retained legacy saves and atomic archive capture. The open-gate tests use transaction-local DDL rolled back at the end. Run them in the disposable test cluster. Hosted household CI uses the existing legacy contract and never applies migrations.
+- `tests/program-storage.test.cjs` checks archived settings, recipe pins, repeated and appended weeks, invalid scopes and missing history. Physical device acceptance remains separate.

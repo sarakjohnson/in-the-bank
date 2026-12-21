@@ -2,6 +2,24 @@
 
 This is a proposed forward migration. It does not run during a build or at sign-in. No production change is part of this PR. Continue using the current client and validators until the migration has been reviewed and verified in the target environment. Coordinate upgraded clients and offline recovery in spec 005 before enabling upgrades.
 
+## Upgrade hold and historical replay
+
+After the actor binding migration, `20261221195228_guard_upgrades_and_preserve_run_settings.sql` blocks both shared and private upgrade transitions on the server. SQLSTATE `55000` rolls back the whole request. No client flag can enable upgrades. Legacy edits still work. Keep program migrations off production while legacy readers are in use. Where earlier program migrations already exist, this guard takes effect only once the new migration has been separately applied and verified.
+
+Only a future reviewed migration should open the gate after spec 005 has demonstrated compatible readers, pending-edit recovery and mixed-client behavior. The trigger overrides in the rollback tests and disposable concurrency cluster are test fixtures only. Never disable the guards on a live project to run a test.
+
+The same migration adds `archived_household` to each run. Switching active runs or explicitly archiving saves the previous validated v4 header in the same transaction. Active runs continue to use the live header. A historical row without a saved header cannot be replayed exactly. Never substitute current portions or pantry items. The snapshot describes the settings at retirement. It does not reconstruct individual serving changes made earlier in that run.
+
+For an archive, pass the following shared fields to `restoreArchive(run, weeks, pins)` in `program-storage.js`. Fetch all pages and check the enclosing household revision before and after the read. Preserve these fields in the shared backup. Use the original seed catalog and the archived recipe pins, including an empty array for runs without revisions.
+
+| Source | Selected columns |
+| --- | --- |
+| `itb_program_runs` | `household_id, run_id, meta, revision, week_count, archived_household` |
+| `itb_program_weeks` | `household_id, run_id, position, revision, data` ordered by position |
+| `itb_program_recipes` | `household_id, run_id, recipe_id, revision, content` |
+
+The result is an immutable program for `createProgramEngine`. Missing weeks, a mismatched pointer or scope, unexpected fields and invalid records stop replay. Private records stay outside this path.
+
 ## Reading a plan
 
 Use the existing authenticated bootstrap with a legacy initial household. Read the returned household and wellness revisions independently. Validate every fetched record with `BankProgramStorage.createStorage({ recipes, dinners, reviewed }).valid(kind, data, context)`. The new module is for the next client and is outside the current shell.
@@ -19,7 +37,7 @@ The validator context names `householdId`, `runId` and, for a personal week, its
 
 ## Atomic commands
 
-Call `itb_program_write(household, expected_revision, request_id, command)` as an authenticated member. Supply the **header** revision for the affected stream. A successful command returns the next revision. Refresh the header and changed rows. Per-run and per-week revisions help detect out-of-date reads. A single household revision covers swaps across multiple weeks.
+Once upgrades are enabled, call `itb_program_write(household, expected_revision, request_id, command)` as an authenticated member. Supply the **header** revision for the affected stream. A successful command returns the next revision. Refresh the header and changed rows. Per-run and per-week revisions help detect out-of-date reads. A single household revision covers swaps across multiple weeks.
 
 Generate one request UUID per intent before sending. Retain it with the exact payload, account, household and original revision through retries. An identical retry returns the first revision even after later writes. Reusing the UUID with different arguments fails. A stale revision (SQLSTATE `40001`) requires review of the pending changes before a new command. Never retry as another account. Limit a command to 8 MiB of JSONB text.
 

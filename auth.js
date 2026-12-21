@@ -55,13 +55,15 @@
   activeUser=session.user.id;
   booting=(async()=>{
    message('Loading your household…');
-   let {data,error}=await client.rpc('itb_bootstrap',{initial_household:BankState.householdDefaults()});
+   let data,error,status;
+   try{({data,error,status}=await client.rpc('itb_bootstrap',{initial_household:BankState.householdDefaults()}))}
+   catch(e){error=e}
    const identityKey='in-the-bank:'+session.user.id+':identity';
    let offlineProgram=false;
    if(error){
     // An offline copy is available only to a previously signed-in, unexpired session.
     // Authorization errors must never fall back to cached household permissions.
-    if(!BankProgramClient.network(error)){
+    if(status||!BankProgramClient.network(error)){
      try{localStorage.removeItem(identityKey)}catch{}
      throw Error('Could not load your household: '+error.message);
     }
@@ -87,6 +89,9 @@
     delete globalThis.BankCloud;
     showAuth('Household access changed or expired. Connect and sign in again.');
    };
+   if(data.household?.version>4||data.wellness?.version>2){
+    throw Error('This program needs a newer app. Update and reopen it. Device edits have been kept.');
+   }
    if(offlineProgram||data.household?.version===4||data.wellness?.version===2){
     const model=BankProgramClient.createClient({recipes:RECIPES,dinners:DINNERS});
     const api=BankProgramClient.transport(client,identity,model);
@@ -117,7 +122,15 @@
       location.reload();throw Error('The plan format changed. Reload to update.');
      }
      return row;},
-    async write(kind,revision,value){if(!authorized())throw Error('Sign in again');const [column,id]=ids[kind];const result=await client.from(tables[kind]).update({data:value,revision:revision+1}).eq(column,id).eq('revision',revision).select('revision').maybeSingle();return validateResult(result)?.revision??null;}
+    async write(kind,revision,value){
+     if(!authorized())throw Error('Sign in again');
+     const [column,id]=ids[kind];
+     const response=await client.from(tables[kind]).update({data:value,revision:revision+1})
+      .eq(column,id).eq('revision',revision).select('revision').maybeSingle();
+     const saved=validateResult(response);
+     if(!saved)await api.read(kind); // Detect a revoked household or a format change even with dirty drafts.
+     return saved?.revision??null;
+    }
    };
    if(!authorized())throw Error('Session expired. Sign in again.');
    store=new BankSync.Store({api,storage:localStorage,userId:identity.userId,householdId:identity.householdId,initial:data,validate:{household:engine.validImport,wellness:BankState.validPrivate}});

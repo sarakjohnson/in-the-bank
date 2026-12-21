@@ -476,3 +476,76 @@ test('same-revision offline drafts in two tabs are never automatically merged',a
  assert.equal(writes.length,0);assert.match(a.conflicts.household,/Competing/);
  assert.equal(a.recovery().records.length,2);
 });
+
+test('a private-only upgrade still reads and saves the original shared plan without inferring private links',async()=>{
+ const {f,open}=scenario();
+ f.state.run=null;f.state.position=null;f.state.data.household=household();
+ const s=await open(),legacy=model.current(s.view);
+ assert.equal(legacy.engine.totalDays,26);
+ assert.equal(legacy.engine.meal(0,'dinner'),'d0');
+ s.queue('household',legacy.complete(0));
+ const cached=await open(true);
+ assert.equal(model.current(cached.view).engine.planProgress().index,1);
+ assert.equal(cached.pending.household[0].command.snapshot.version,2);
+ assert.equal(cached.pending.wellness.length,0);
+ const upgrade=programFixture('next');
+ f.state=upgrade.state;f.state.data.household_revision++;
+ await cached.sync();
+ assert.match(cached.conflicts.household,/original/);
+ assert.equal(cached.view.run.runId,upgrade.shared.runId);
+});
+test('a shared-only upgrade keeps private history separate and does not assign legacy dates',async()=>{
+ const {f,open}=scenario();
+ f.state.data.wellness={...privateDefaults(),bank:{'2026-11-29':true}};
+ const s=await open();
+ assert.equal(model.current(s.view).position,4);
+ assert.throws(()=>s.queue('wellness',f.personal));
+ s.queue('household',f.shared);await s.sync();
+ assert.deepEqual(s.view.data.wellness,f.state.data.wellness);
+ assert.equal(s.view.personal.length,0);assert.equal(s.hasPending(),false);
+});
+test('projection never normalizes malformed shared collections into a valid backup',()=>{
+ const seed={recipes,dinners},models=require('../programs.js').createPrograms(seed);
+ const {project}=require('../program-storage.js').createStorage(seed);
+ for(const [key,value] of Object.entries({manual:false,prep:0,purchased:'',shopping:false})){
+  const p=clone(models.adaptHousehold(home,household()));
+  p.run[key][p.run.weeks[0].id]=value;
+  assert.throws(()=>project(p),/Invalid program week/);
+ }
+});
+
+test('database object key ordering does not change week identity, but replacing or reordering days does',async()=>{
+ const {f,open}=scenario();
+ const weeks=f.state.run.weeks;
+ for(const w of weeks)w.days=w.days.map(d=>Object.fromEntries(Object.entries(d).reverse()));
+ const s=await open();
+ for(const change of [w=>w.days.reverse(),w=>w.days[0].dinner='cakes']){
+  const bad=clone(f.shared);change(bad.weeks[0]);
+  assert.throws(()=>s.queue('household',bad));
+ }
+ s.queue('household',f.shared);
+ await s.sync();assert.equal(s.hasPending(),false);
+});
+test('a changed revision during backup starts a fresh read and malformed remote history cannot replace the cache',async()=>{
+ const {file,state}=programFixture(),seen=[];
+ let read=0;
+ const client={rpc:async()=>({data:{...state.data,household_revision:3+read++}}),from(name){
+  let run;
+  const query={select(){return this},order(){return this},eq(k,v){if(k==='run_id')run=v;return this},
+   single(){return {data:{revision:4}}},
+   range(first){
+    seen.push([name,run,first]);
+    const rows=name==='itb_program_runs'?file.runs.map(r=>({run_id:r.runId,meta:r.meta,revision:r.revision,
+     week_count:r.weekCount,archived_household:r.archive})):name==='itb_program_weeks'?
+     file.runs.find(r=>r.runId===run).weeks.map((data,position)=>({position,data})):[];
+    return {data:rows.slice(first,first+2)};
+   }};
+  return query;
+ }};
+ const api=transport(client,identity,model);
+ assert.deepEqual(await api.backup(),{...file,revision:4});
+ assert.equal(read,2);
+ assert.ok(seen.some(([name,,first])=>name==='itb_program_weeks'&&first===4));
+ file.runs[0].weeks[0].private={};
+ await assert.rejects(api.backup(),/Invalid archived week/);
+});

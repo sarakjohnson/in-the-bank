@@ -10,9 +10,17 @@
  const positive=n=>revision(n)&&n>0;
  const check=(ok,message='Invalid program records. Keep your device copy and check for an app update.')=>{if(!ok)throw Error(message)};
  const clone=structuredClone;
+ // JSONB can reorder object keys. Array order still carries meaning.
+ function equal(a,b){
+  if(a===b)return true;
+  if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+  const names=Object.keys(a);
+  return names.length===Object.keys(b).length&&names.every(k=>Object.hasOwn(b,k)&&equal(a[k],b[k]));
+ }
  const pinFields=['recipe_id','revision','content'];
  const runFields=['runId','revision','meta','archive','weekCount','recipes','weeks'];
  const backupFields=['format','version','householdId','revision','household','runs'];
+ const scopeId=data=>data.household.version===4?data.household.activeRunId:'original/'+data.household_id;
  const scope=(home,rid)=>({household_id:home,run_id:rid});
  const wireSize=value=>new TextEncoder().encode(JSON.stringify(value).replace(/"(?:[^"\\]|\\.)*"|[,:]/g,m=>m.length===1?m+' ':m)).length;
 
@@ -86,6 +94,11 @@
    const {run,data}=state,home=data.household_id;
    const ctx={householdId:home,runId:run?.runId};
    const c=op.command;
+   if(c.action==='original'){
+    check(op.kind==='household'&&data.household.version!==4&&fields(c,['action','snapshot'])&&
+     c.snapshot?.version>=data.household.version&&c.snapshot.version<=3&&codec.valid('household',c.snapshot));
+    return;
+   }
    if(c.action==='restore'){
     check(fields(c,['action','backup'])&&op.kind==='household'&&data.household.version===4);
     const info=preview(c.backup,home);
@@ -99,7 +112,7 @@
     const seen=new Set();
     for(const w of c.weeks){
      const original=run.weeks.find(x=>x.id===w.id);
-     check(original&&!seen.has(w.id)&&codec.valid('week',w,ctx)&&JSON.stringify(original.days)===JSON.stringify(w.days));
+     check(original&&!seen.has(w.id)&&codec.valid('week',w,ctx)&&equal(original.days,w.days));
      if(w.id===run.weeks[0].id&&state.position<=1)check(w.meals[c.runId+'/day/'+w.days[0].id]?.lunch!=='leftover');
      seen.add(w.id);
     }
@@ -112,12 +125,28 @@
   // first and last lunch reservations use their real adjacent dinners.
   function current(state){
    const {data,run,position}=state;
+   // Private state may have moved first. Keep the shared record on its
+   // original contract and never infer private day links from date alone.
+   if(data.household.version!==4){
+    const program=Programs.createPrograms(seed).adaptHousehold(data.household_id,data.household);
+    const engine=Engine.createProgramEngine(program);
+    const index=engine.whichWeek(engine.planProgress().index);
+    const week=codec.project(program).shared.weeks[index];
+    return {week,days:engine.weekDays(index),engine,recipes:program.run.catalog.recipes,position:index,
+     complete:i=>({action:'original',snapshot:Engine.togglePlanDay(data.household,i)})};
+   }
    if(!run)return null;
    const model=Programs.createPrograms({...seed,reviewed:run.recipes});
    const view=model.fromArchive(data.household_id,data.household,{...run.meta,templateWeeks:run.weeks.length},run.weeks,true);
    const engine=Engine.createProgramEngine(view);
    const index=position?1:0,week=run.weeks[index];
-   return {week,days:engine.weekDays(index),engine,recipes:view.run.catalog.recipes};
+   function complete(i){
+    const updated=clone(week),completed=engine.togglePlanDay(i).run.completed;
+    updated.completed=Object.fromEntries(week.days.map(d=>run.runId+'/day/'+d.id)
+     .filter(k=>Object.hasOwn(completed,k)).map(k=>[k,completed[k]]));
+    return {action:'edit',runId:run.runId,weeks:[updated]};
+   }
+   return {week,days:engine.weekDays(index),engine,recipes:view.run.catalog.recipes,complete,position};
   }
   return {header,validateWindow,checkCommand,current,preview};
  }
@@ -221,7 +250,15 @@
    await verify(data,true);
    return {format:'in-the-bank.private',version:1,userId,revision:data.wellness_revision,header:data.wellness,weeks:rows};
   }
-  const write=op=>result(client.rpc('itb_program_write',{household:home,expected_revision:op.revision,request_id:op.requestId,command:op.command}));
+  async function write(op){
+   if(op.command.action==='original'){
+    const row=await result(client.from('itb_household_state').update({data:op.command.snapshot,revision:op.revision+1})
+     .eq('household_id',home).eq('revision',op.revision).select('revision').maybeSingle());
+    if(!row)throw Object.assign(Error('Stale revision'),{code:'40001'});
+    return row.revision;
+   }
+   return result(client.rpc('itb_program_write',{household:home,expected_revision:op.revision,request_id:op.requestId,command:op.command}));
+  }
   return {load,backup,privateBackup,write,bootstrap};
  }
 
@@ -256,7 +293,7 @@
   }
   dispose(){this.closed=true}
   cacheKey(data){
-   return this.prefix+'window:'+JSON.stringify([data.household.activeRunId??null,data.household_revision,data.wellness_revision]);
+   return this.prefix+'window:'+JSON.stringify([scopeId(data),data.household_revision,data.wellness_revision]);
   }
   install(state,save=true){
    this.guard();this.model.validateWindow(state,this.identity);
@@ -321,7 +358,7 @@
   key(op){return this.prefix+'op:'+op.kind+':'+op.runId+':'+op.revision+':'+op.requestId}
   review(){
    const rows=this.records(),pending={household:[],wellness:[]};
-   const data=this.state.data,rid=data.household.activeRunId??null;
+   const data=this.state.data,rid=scopeId(data);
    this.conflicts={};this.view=clone(this.state);
    for(const {key,raw} of rows){
     if(!key.startsWith(this.prefix+'op:')){
@@ -357,7 +394,9 @@
     }
     for(const op of ops){
      if(op.revision<rev)continue;
-     if(op.command.action==='edit'){
+     if(op.command.action==='original'){
+      this.view.data.household=clone(op.command.snapshot);
+     }else if(op.command.action==='edit'){
       for(const w of op.command.weeks)this.view.run.weeks[this.view.run.weeks.findIndex(x=>x.id===w.id)]=clone(w);
      }else if(op.command.action==='private-save'){
       this.view.personal=this.view.personal.filter(w=>w.id!==op.command.week.id).concat(clone(op.command.week));
@@ -377,7 +416,7 @@
    check(!this.conflicts[kind]&&!list.some(op=>op.command.action==='restore'),'Resolve the pending changes first.');
    const data=this.state.data;
    const op={kind,requestId:root.crypto.randomUUID(),userId:this.identity.userId,householdId:this.identity.householdId,
-    runId:data.household.activeRunId??null,revision:list.length?list.at(-1).revision+1:data[kind+'_revision'],command:clone(command)};
+    runId:scopeId(data),revision:list.length?list.at(-1).revision+1:data[kind+'_revision'],command:clone(command)};
    this.model.checkCommand(op,this.state);
    try{this.storage.setItem(this.key(op),JSON.stringify(op))}
    catch{

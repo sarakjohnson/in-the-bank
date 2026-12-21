@@ -8,6 +8,8 @@ cd "$work"
 cli() { npx --yes supabase@3.7.0 "$@"; }
 cli init
 cp -R "$root/supabase/migrations" supabase/
+# This fixture exists only in the throwaway project, never in hosted migrations.
+cp "$root/tests/staging/program-seed.sql" supabase/migrations/20261221201711_local_test_fixture.sql
 # The runner has a private Mailpit inbox. Auth must require confirmation.
 node <<'NODE'
 const fs = require('node:fs');

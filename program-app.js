@@ -34,19 +34,21 @@
   document.querySelector('.brand').onclick=act(()=>go('week'));
   function week(){
    const state=store.view,{data,run}=state;
-   if(!run){
+   const current=store.model.current(state);
+   if(!current){
     const card=element(app,'section','','card');
-    element(card,'h2',data.household.version===4?'No active program':'Original household plan');
-    element(card,'p',data.household.version===4?'Your previous programs are saved.':'Private records use the new format. Your original plan is preserved.','sub');
+    element(card,'h2','No active program');
+    element(card,'p','Your previous programs are saved.','sub');
     button(card,'Open backups',()=>go('backup'));
     return;
    }
-   const {engine,days,week,recipes}=store.model.current(state);
+   const {engine,days,week,recipes,complete,position}=current;
    const next=days.find(i=>!week.completed[engine.dayId(i)]);
    const intro=element(app,'section','','card dinner-feature');
-   element(intro,'div','Week '+(state.position+1)+' of '+run.weekCount,'eyebrow');
-   element(intro,'h2',run.meta.title,'feature-title');
-   const runId=run.runId;
+   element(intro,'div','Week '+(position+1)+' of '+(run?.weekCount??4),'eyebrow');
+   element(intro,'h2',run?.meta.title??'26-day reset','feature-title');
+   const runId=run?.runId;
+   if(!runId||data.wellness.version!==2)element(intro,'p','Personal history is preserved separately until both records are linked.','sub');
    const saved=state.personal.find(w=>w.id===week.id)||{id:week.id,version:2,bank:{},journal:{}};
    for(const i of days){
     const id=engine.dayId(i),card=element(app,'section','','card');
@@ -57,15 +59,11 @@
     }
     if(i===next||week.completed[id]){
      button(card,week.completed[id]?'Reopen day':'Complete day',async()=>{
-      const updated=structuredClone(week);
-      updated.completed=engine.togglePlanDay(i).run.completed;
-      updated.completed=Object.fromEntries(week.days.map(d=>runId+'/day/'+d.id)
-       .filter(k=>Object.hasOwn(updated.completed,k)).map(k=>[k,updated.completed[k]]));
-      store.queue('household',{action:'edit',runId,weeks:[updated]});
+      store.queue('household',complete(i));
       await store.sync();
      },i===next?'full spaced':'full ghost spaced');
     }
-    if(data.wellness.version===2){
+    if(runId&&data.wellness.version===2){
      button(card,saved.bank[id]?'Remove from my bank':'Bank this day privately',async()=>{
       const personal=structuredClone(saved);personal.bank[id]=!personal.bank[id];
       store.queue('wellness',{action:'private-save',runId,week:personal});

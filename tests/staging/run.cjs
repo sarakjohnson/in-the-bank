@@ -36,10 +36,10 @@ async function mailLink(email, type) {
   throw Error('No matching test mail');
 }
 
-async function register(browser, recover) {
+async function register(browser, recover, prefix='itb-') {
   const page = await browser.newPage();
   page.setDefaultTimeout(20000);
-  const email = 'itb-' + randomUUID() + '@example.com';
+  const email = prefix + randomUUID() + '@example.com';
   let password = randomUUID() + 'aB3!';
   await page.goto(url);
   await page.locator('[data-auth="signup"]').click();
@@ -98,6 +98,7 @@ async function run() {
         accounts.push(await register(browser,i===0));
       }
       await test(accounts);
+      await require('./program.cjs')(browser,url,register,phase);
     }
     console.log('PASS Level 2 household acceptance');
   } finally {
@@ -110,6 +111,6 @@ async function run() {
 // Playwright call logs can contain passwords, invite codes or callback URLs.
 run().catch(error => {
   console.error('FAIL ' + step + ' (' + error.name + ') at ' +
-    (error.stack?.match(/(?:household|run)\.cjs:\d+:\d+/)?.[0] || 'setup'));
+    (error.stack?.match(/(?:household|run|program)\.cjs:\d+:\d+/)?.[0] || 'setup'));
   process.exitCode = 1;
 });

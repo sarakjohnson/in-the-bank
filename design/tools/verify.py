@@ -3,7 +3,8 @@
 from pathlib import Path
 import binascii, hashlib, json, re, struct, xml.etree.ElementTree as ET, zlib
 ROOT=Path(__file__).resolve().parents[1]
-EXPECTED={'background':'#F5F4F9','surface':'#FFFFFF','ink':'#131313','warm-blush':'#EEDBD1','soft-olive':'#8E9867','periwinkle':'#BEC8F9','sea-glass':'#C9E0DD','butter-yellow':'#F3DE8A','dusty-coral':'#E29480','cornflower':'#7DA3D6'}
+EXPECTED={'background':'#F5F4F9','surface':'#FFFFFF','ink':'#131313','warm-blush':'#EEDBD1','soft-olive':'#8E9867','periwinkle':'#BEC8F9','sea-glass':'#C9E0DD','butter-yellow':'#F3DE8A','dusty-coral':'#E29480','cornflower':'#7DA3D6',
+          'pistachio':'#C9DC9B','soft-apricot':'#F9D0AE'}
 
 def png_info(file):
     data=file.read_bytes();assert data[:8]==b'\x89PNG\r\n\x1a\n',file

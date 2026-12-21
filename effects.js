@@ -5,7 +5,7 @@
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   document.querySelector('.bank-confetti')?.remove();
   const layer=document.createElement('div');layer.className='bank-confetti';layer.setAttribute('aria-hidden','true');
-  const colors=['periwinkle','sea-glass','butter-yellow','dusty-coral','soft-olive'];
+  const colors=['pistachio','sea-glass','butter-yellow','dusty-coral','soft-olive'];
   const animations=[];
   for(let i=0;i<40;i++){
    const piece=document.createElement('i');

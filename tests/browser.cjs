@@ -500,7 +500,7 @@ async function downloadJSON(page, action) {
         await p.locator('[data-metric-choice="Mood"]').click();
         const colors=await p.locator('[data-metric-choice="Mood"]').evaluate(el=>({tile:getComputedStyle(el).backgroundColor,surface:getComputedStyle(el.closest('.daily-checkin')).backgroundColor}));
         const rgb=raw=>raw.match(/[\d.]+/g).slice(0,3).map(Number);
-        assert.ok(rgb(colors.tile).every((n,i)=>n>rgb(colors.surface)[i]),'Selected Mood uses a lighter blush than its surrounding tile');
+        assert.ok(rgb(colors.tile).every((n,i)=>n>rgb(colors.surface)[i]),'Selected Mood must be lighter than the surrounding reflection card');
         await p.locator('#daily-reflection').screenshot({path:path.join(output,`${name}-checkin-mood.png`),style:'#nav,#toast,.skip-link{visibility:hidden}'});
         await p.locator('[data-metric-choice="Satiety"]').click();
         assert.equal(await p.locator('[data-metric-choice="Mood"]').getAttribute('aria-expanded'),'false','An unscored preview yields to the next category');

@@ -6,7 +6,7 @@
   {key:'Energy',icon:'energy',low:'Low',high:'Energized',color:'butter-yellow'},
   {key:'Sleep quality',label:'Sleep',icon:'sleep',low:'Poor',high:'Rested',color:'periwinkle'},
   {key:'Focus',icon:'focus',low:'Scattered',high:'Focused',color:'sea-glass'},
-  {key:'Mood',icon:'mood',low:'Low',high:'Great',color:'warm-blush'},
+  {key:'Mood',icon:'mood',low:'Low',high:'Great',color:'soft-apricot'},
   {key:'Digestive comfort',label:'Digestion',icon:'digestion',low:'Uncomfortable',high:'Comfortable',color:'soft-olive'},
   {key:'Satiety',icon:'satiety',low:'Hungry',high:'Satisfied',color:'butter-yellow'},
   {key:'Cravings',icon:'cravings',low:'None',high:'Strong',color:'dusty-coral',values:['None','Mild','Moderate','Strong']}

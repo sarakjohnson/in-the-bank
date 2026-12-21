@@ -345,10 +345,12 @@ def palette():
 
 def tokens():
     obj={'name':'In the Bank — proposed design system','version':'1.0.0-concept','source':{'conversationId':'6b0c7adf-45e0-83e8-bad0-a39e4f9da2d4','designMessageId':'30805afe-d299-4481-8e75-704b2af1e991','consolidatedMessageId':'78047b70-3771-48be-8631-d6232b1b192c','date':'2026-11-29'},'color':P,'typography':{'fontFamily':['Plus Jakarta Sans','system-ui','sans-serif'],'display':{'sizePx':[36,40],'weight':500,'tracking':'tight'},'pageTitle':{'sizePx':[28,32],'weight':500},'body':{'sizePx':[15,16],'weight':400},'caption':{'sizePx':[12,13]},'ingredientQuantity':{'weight':600,'fontVariantNumeric':'tabular-nums'}},'radius':{'cardPx':[28,32],'buttonPx':[20,24],'drawer':'rounded top corners','navigation':'floating rounded dock'},'spacingPx':[4,8,12,16,24,32],'layout':{'cookModeMobile':['38%','62%'],'cookModeTablet':['35%','65%'],'narrowScreen':'ingredient drawer fallback'},'status':{'notPrepared':{'surface':'background','icon':'cooking-pot','label':'Not prepared'},'ready':{'surface':'sea-glass','icon':'package-check','label':'Ready to use'},'partial':{'surface':'butter-yellow','icon':'package-minus','label':'Partially prepared'},'frozen':{'surface':'periwinkle','icon':'snowflake','label':'Frozen · thaw first','note':'Surface choice is a reconstruction decision; the source specifies icon/text only.'},'storageConcern':{'surface':'dusty-coral','icon':'clock-alert','label':'Check storage'}},'navigation':['Today','Plan','Cook','Shop','Bank'],'motion':{'reducedMotion':'respect prefers-reduced-motion','bankDay':'gentle tile reveal','completeStep':'subtle transition','copy':'checkmark + Copied','milestone':'optional celebration'},'reconstructionDecisions':{'displayTracking':'-0.04em','pageTracking':'-0.03em','defaultCardRadiusPx':32,'defaultButtonRadiusPx':24,'frozenSurface':'periwinkle','finalMosaicArtwork':'original geometric landscape; final artwork was unresolved in source'}}
+    # Keep the imported concept illustrations on their original palette.
+    obj['color'] = {**P, 'pistachio':'#C9DC9B', 'soft-apricot':'#F9D0AE'}
     (ROOT/'tokens/design-tokens.json').write_text(json.dumps(obj,indent=2)+'\n')
-    css='/* Exact proposed colors. Opt in on a scoped container; this does not restyle the PWA. */\n'
+    css='/* Shared design tokens for the application and the original concept palette. */\n'
     css+="@font-face {\n  font-family: 'Plus Jakarta Sans';\n  src: url('../fonts/PlusJakartaSans-Variable.ttf') format('truetype');\n  font-style: normal;\n  font-weight: 200 800;\n  font-display: swap;\n}\n\n.itb-design-concept {\n"
-    css+=''.join(f'  --itb-{k}: {v};\n' for k,v in P.items())
+    css+=''.join(f'  --itb-{k}: {v};\n' for k,v in obj['color'].items())
     css+='''  --itb-font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   --itb-display-size-min: 36px;
   --itb-display-size-max: 40px;

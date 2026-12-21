@@ -1,4 +1,4 @@
-/* Exact proposed colors. Opt in on a scoped container; this does not restyle the PWA. */
+/* Shared design tokens for the application and the original concept palette. */
 @font-face {
   font-family: 'Plus Jakarta Sans';
   src: url('../fonts/PlusJakartaSans-Variable.ttf') format('truetype');
@@ -18,6 +18,8 @@
   --itb-butter-yellow: #F3DE8A;
   --itb-dusty-coral: #E29480;
   --itb-cornflower: #7DA3D6;
+  --itb-pistachio: #C9DC9B;
+  --itb-soft-apricot: #F9D0AE;
   --itb-font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   --itb-display-size-min: 36px;
   --itb-display-size-max: 40px;

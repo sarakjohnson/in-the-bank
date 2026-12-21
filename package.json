@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test": "node --test tests/engine.test.cjs tests/programs.test.cjs tests/program-storage.test.cjs tests/build.test.cjs tests/sync.test.cjs tests/quotes.test.cjs tests/recipe-content.test.cjs",
+    "test:staging": "bash tests/staging/local.sh",
     "test:browser": "node tests/browser.cjs && node tests/auth.browser.cjs && node tests/preview.browser.cjs",
     "build": "node scripts/build.cjs",
     "start": "node --watch scripts/serve.cjs",

@@ -1,5 +1,7 @@
 name: Program storage QA
 on:
+  push:
+    branches: [codex/release-candidate]
   pull_request:
     paths:
       - 'supabase/**'

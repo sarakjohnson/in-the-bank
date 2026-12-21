@@ -1,7 +1,7 @@
 name: Validate and deploy Pages
 on:
   push:
-    branches: [main]
+    branches: [main, codex/release-candidate]
   pull_request:
   workflow_dispatch:
 
@@ -41,6 +41,22 @@ jobs:
         uses: actions/upload-pages-artifact@v4
         with:
           path: dist
+  staging:
+    name: Level 2 household acceptance
+    if: github.ref == 'refs/heads/codex/release-candidate' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:staging
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: validate

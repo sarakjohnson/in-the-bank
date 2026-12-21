@@ -1,0 +1,80 @@
+name: Capture PR visual evidence
+on:
+  push:
+    branches: [codex/qa-visual-evidence-002-004]
+
+permissions:
+  contents: read
+
+jobs:
+  evidence:
+    name: PR ${{ matrix.pr }} · spec ${{ matrix.spec }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pr: 4
+            spec: '002'
+            rev: fc4206a45b1cdf99de8f16f950fa8a50f32d2637
+          - pr: 5
+            spec: '003'
+            rev: 640ee864d6a11a821057fe728b6ac8fc431b74b4
+          - pr: 6
+            spec: '004'
+            rev: cee8fc0194a674cb8a40b994d77e7ab9756dd56d
+    defaults:
+      run:
+        working-directory: under-test
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ matrix.rev }}
+          path: under-test
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: |
+          test "$(git rev-parse HEAD)" = "${{ matrix.rev }}"
+          mkdir -p test-results
+          git rev-parse HEAD | tee test-results/revision.txt
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium webkit
+      - run: |
+          npm test | tee test-results/node.log
+          npm run build
+          npm run test:browser | tee test-results/browser.log
+      - if: matrix.pr == 6
+        run: bash scripts/test-program-storage.sh | tee test-results/postgres.log
+      - name: Record mobile regression with disposable local data
+        run: |
+          if ! command -v ffmpeg; then sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          NODE_PATH="$PWD/node_modules" node ../scripts/visual-evidence.cjs "${{ matrix.pr }}"
+      - uses: actions/upload-artifact@v4
+        id: evidence
+        if: always()
+        with:
+          name: PR-${{ matrix.pr }}-spec-${{ matrix.spec }}-visual-evidence
+          path: |
+            under-test/test-results/*.png
+            under-test/test-results/*.log
+            under-test/test-results/*.txt
+            under-test/test-results/*.gif
+            under-test/test-results/*.jpg
+          if-no-files-found: error
+      - name: Link evidence and export the synthetic replay for visual review
+        run: |
+          echo "[Download PR ${{ matrix.pr }} evidence](${{ steps.evidence.outputs.artifact-url }})" | tee -a "$GITHUB_STEP_SUMMARY"
+          cd test-results
+          for media in PR-*.gif PR-*.jpg; do
+            sha256sum "$media"
+            echo "::group::Review $media"
+            base64 -w 4096 "$media" | sed "s/^/review $media /"
+            echo "::endgroup::"
+          done

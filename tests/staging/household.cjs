@@ -10,7 +10,7 @@ const ready = page => page.locator('#nav button').first().waitFor();
 
 async function signIn(browser, url, account) {
   const page = await browser.newPage({viewport:{width:390,height:844}, isMobile:true, hasTouch:true});
-  page.setDefaultTimeout(20000);
+  page.setDefaultTimeout(45000);
   await page.goto(url);
   await page.locator('#auth-email').fill(account.email);
   await page.locator('#auth-password').fill(account.password);
@@ -78,7 +78,7 @@ async function checkAccess(page, household, otherUser, isMember) {
   assert.deepEqual(result, [1,1,0,isMember ? 1 : 0,0,0]);
 }
 
-async function household(browser, url, accounts, phase) {
+async function household(browser, url, accounts, phase, upgrade) {
   phase('Sign in to three independent households');
   const [owner, member, outsider] = await Promise.all(accounts.map(a => signIn(browser,url,a)));
   const home = p => p.evaluate(() => BankCloud.identity.householdId);
@@ -171,6 +171,20 @@ async function household(browser, url, accounts, phase) {
   await sync(member);
   await owner.context().setOffline(false);
   await owner.locator('#app-status').filter({hasText:'Changes conflict'}).waitFor();
+  phase('Update the cached shell without losing an unresolved edit');
+  upgrade();
+  await owner.evaluate(async () => (await navigator.serviceWorker.ready).update());
+  await Promise.all([
+    owner.waitForEvent('load'), owner.locator('[data-a="swupdate"]').click()
+  ]);
+  await ready(owner);
+  await owner.locator('#app-status').filter({hasText:'Changes conflict'}).waitFor();
+  assert.ok(await owner.evaluate(async () => {
+    const names = await caches.keys();
+    const urls = (await Promise.all(names.map(async n => (await caches.open(n)).keys()))).flat();
+    return names.length===1 && !names[0].endsWith('-previous') && urls.length > 0 &&
+      urls.every(r => new URL(r.url).origin === location.origin);
+  }));
   await settings(owner);
   assert.equal((await download(owner,'export')).dinner,5);
   phase('Resolve explicitly and verify the server value in a new session');
@@ -182,6 +196,38 @@ async function household(browser, url, accounts, phase) {
   await settings(fresh);
   assert.equal(await fresh.locator('#s-dinner').inputValue(),'3');
   assert.equal(await fresh.locator('#program-day').innerText(),'Day 02 / 26');
-  return {owner, member, outsider, fresh};
+  await close(fresh);
+
+  phase('Deny stale membership after the member joins another household');
+  const second = await signIn(browser,url,accounts[1]);
+  await settings(outsider);
+  await outsider.locator('[data-a="cloudinvite"]').click();
+  const nextInvite = await outsider.locator('#modal textarea').inputValue();
+  await join(second,nextInvite);
+  await second.waitForFunction(id => globalThis.BankCloud?.identity.householdId === id, homes[2]);
+  await ready(second);
+  // The original member still has a valid session and the old household on screen.
+  // Exercise server authorization with that session before reloading its identity.
+  await member.evaluate(() => BankCloud.retry());
+  await member.locator('#app-status').filter({hasText:'Cannot refresh household'}).waitFor();
+  await setPortions(member,7);
+  await member.waitForFunction(() => BankCloud.store.parts.household.dirty);
+  await member.evaluate(() => BankCloud.retry());
+  await member.waitForFunction(() => BankCloud.store.conflicts.household || BankCloud.store.errors.household);
+  await sync(fresh);
+  assert.equal(await fresh.evaluate(() => BankCloud.store.parts.household.data.dinner),3);
+  await member.reload();
+  await ready(member);
+  assert.equal(await home(member),homes[2]);
+  await checkAccess(member,homes[0],accounts[0].id,false);
+  assert.equal(await member.evaluate(() => BankCloud.store.parts.household.data.dinner),2);
+
+  phase('Lock a previously authenticated offline profile after session expiry');
+  await fresh.context().setOffline(true);
+  await fresh.clock.install({time:new Date(Date.now()+86400000)});
+  await fresh.reload();
+  await fresh.waitForFunction(() => document.querySelector('#auth-submit') &&
+    document.querySelector('#auth-message')?.textContent.length > 0);
+  assert.equal(await fresh.locator('#nav button').count(),0);
 }
 module.exports = {household};

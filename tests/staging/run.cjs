@@ -78,7 +78,11 @@ async function run() {
   try {
     // Always override build config. No production .env file or cloud endpoint.
     build(dir,{config:{url:api,publishableKey}});
-    server = createServer(dir);
+    let previous = true;
+    server = createServer(dir, (file,bytes) => {
+      if (file !== 'sw.js' || !previous) return bytes;
+      return Buffer.from(bytes.toString().replace(/(const CACHE = [^`]*`[^`]+)`;/, '$1-previous`;'));
+    });
     server.listen(3000,'127.0.0.1');
     await once(server,'listening');
     browser = await chromium.launch();
@@ -87,7 +91,7 @@ async function run() {
       phase('Register a synthetic user');
       accounts.push(await register(browser,i===0));
     }
-    await household(browser,url,accounts,phase);
+    await household(browser,url,accounts,phase,() => { previous = false; });
     console.log('PASS Level 2 household acceptance');
   } finally {
     await browser?.close();

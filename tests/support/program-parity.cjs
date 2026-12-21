@@ -40,6 +40,13 @@ for (const patch of [{ lunch: -1 }, { dinner: '3' }, { breakfast: 0 }, { activeR
 for (const patch of [{ id: 'wrong' }, { days: [] }, { days: [week.days[0], week.days[0]] },
   { meals: { bad: {} } }, { prep: { x: 'yes' } }, { shopping: { status: 'bad', signature: 'test' } },
   { manual: ['a\nb'] }, { purchased: { x: 1 } }]) check('week', { ...week, ...patch }, false);
+for (const blank of [' ', '\t', '\u00a0', '\u2009\u202f', '\ufeff', '\u3000']) {
+  check('meta', { ...shared.meta, title:blank }, false);
+  check('meta', { ...shared.meta, title:blank+'Reset'+blank }, true);
+  const days=structuredClone(week.days);
+  days[0].theme=blank;
+  check('week', { ...week, days }, false);
+}
 check('personal', { ...personal.weeks[0], bank: { bad: true } }, false);
 check('private', { ...personal.header, unresolved: { bank: {}, journal: { other: { Mood: 3 } } } }, false);
 for (const version of [1, 2, 3]) {

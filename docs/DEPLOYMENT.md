@@ -4,7 +4,7 @@ The application is ready to package as static files; publishing is a separate ac
 
 ## Review and publish
 
-Before promotion, record the candidate review required by [AGENTS.md](../AGENTS.md). The current offline queue fix needs a fresh shell cache and no server change. Keep the proposed program migrations out of a legacy shell release. See [the upgrade hold](PROGRAM_STORAGE.md#upgrade-hold-and-historical-replay) for the forward migration and rollback test scope.
+Before promotion, record the candidate review required by [AGENTS.md](../AGENTS.md). The legacy path needs a fresh shell cache and no server change. The upgraded client requires the program, actor binding and archive guard migrations, followed by `20261221201710_restore_shared_program_backup.sql` for atomic restores and `20261221203411_match_program_label_validation.sql` for label validation. Verify the actual migration history, authorized reads and writes and compatibility on the intended target first. Keep the upgrade triggers closed. Never copy the disposable fixture from `tests/staging/` into a hosted project. See [the upgrade hold](PROGRAM_STORAGE.md#upgrade-hold-and-historical-replay) for the forward migration and rollback test scope.
 
 The recipe-content schema and reviewed Week 1 payloads have been saved to Supabase separately from the shell. The local client integration (`recipe-content.js`, loaded before the authenticated application) must be released before the hosted app displays those database revisions. Its payload file in `recipes/` and SQL tests/migrations are not public website assets. This does not itself authorize a Git push or Pages publication.
 

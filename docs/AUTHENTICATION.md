@@ -109,9 +109,15 @@ Before calling v0.2 complete: exercise two confirmed accounts on separate device
 
 References: [Supabase publishable keys](https://supabase.com/docs/guides/getting-started/api-keys), [row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security), [Auth return URLs](https://supabase.com/docs/guides/auth/redirect-urls), [sessions](https://supabase.com/docs/guides/auth/sessions), [GitHub Actions secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
 
-## Proposed program storage
+## Program sync and recovery
 
-[Spec 004 storage](PROGRAM_STORAGE.md) introduces an explicit, revision-checked upgrade to household v4 and private v2 with separately paged weeks. The migration is pending review and has not been applied to the hosted project. Keep legacy clients on the current contract until the upgraded writer and recovery flow are ready.
+The [Spec 005 client](../specs/005-program-sync/README.md) routes original records through the 26-day app. Upgraded household or private headers use a current-week compatibility view. The app never initiates a conversion. The [storage contract](PROGRAM_STORAGE.md) covers the separate migration order and the limits of same-household restore.
+
+The new queue records the exact command, request UUID, account, household, original run and expected revision before sending. Shared and private changes retry independently. A failed response keeps the operation for retry with its original ID. Concurrent edits, changed program IDs and pending copies from earlier app versions remain on the device for review. The app never assigns a previous journal to a new plan by date alone.
+
+In **Backups**, export the device recovery copy before choosing **Load server version**. Keep this export private. It can contain personal records and competing drafts. Loading the server copy checks for new edits before removing the reviewed copies. A full household backup is separately validated and cannot contain check-ins. Export private progress separately.
+
+Only a network failure with an unexpired signed-in session allows cached startup. An access denial invalidates the offline identity and locks the view. Signing out, denial or expiry leaves pending data scoped to the original account. Browser storage remains unencrypted. If a save fails, keep the page open and export before closing it.
 
 ## Release candidate testing
 

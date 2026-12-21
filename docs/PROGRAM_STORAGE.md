@@ -1,6 +1,6 @@
 # Program storage · spec 004
 
-This is a proposed forward migration. It does not run during a build or at sign-in. No production change is part of this PR. Continue using the current client and validators until the migration has been reviewed and verified in the target environment. Coordinate upgraded clients and offline recovery in spec 005 before enabling upgrades.
+These forward migrations remain separate from app publication. No build or sign-in runs them. The [Spec 005 client](../program-client.js) reads both generations of data. Upgrades remain paused. Never open the gate as part of an app update.
 
 ## Upgrade hold and historical replay
 
@@ -22,7 +22,7 @@ The result is an immutable program for `createProgramEngine`. Missing weeks, a m
 
 ## Reading a plan
 
-Use the existing authenticated bootstrap with a legacy initial household. Read the returned household and wellness revisions independently. Validate every fetched record with `BankProgramStorage.createStorage({ recipes, dinners, reviewed }).valid(kind, data, context)`. The new module is for the next client and is outside the current shell.
+Use the existing authenticated bootstrap with a legacy initial household. Read the returned household and wellness revisions independently. Validate every fetched record with `BankProgramStorage.createStorage({ recipes, dinners, reviewed }).valid(kind, data, context)`. The public shell includes the codecs. Only the authenticated client loads program rows. On a current-week read, fetch the first open position or the last position when complete, then load that week and available neighbors, pinned recipes and the viewer's corresponding private records. Recheck both header revisions before caching. On a mixed-version account, keep the shared plan on its current contract and offer a separate private export. Do not infer links to legacy journal entries.
 
 | Record | Read and recovery contract |
 | --- | --- |
@@ -51,8 +51,17 @@ Generate one request UUID per intent before sending. Retain it with the exact pa
 | `archive` | `runId` | Clear the pointer to the named active run and retain history. |
 | `private-upgrade` | `sourceHouseholdId` | Link the caller's existing **server** records only with confirmed provenance. Pass null if unknown. Preserve unmatched keys. No device journal is uploaded. |
 | `private-save` | `runId`, `week` | Replace one personal week for the caller and active run. Use the wellness revision. |
+| `restore` | `backup` | Restore an approved household backup under the current household revision. Requires the forward migration below. |
 
 ## Export and recovery
+
+Apply `20261221201710_restore_shared_program_backup.sql` only after the actor binding and archive guard migrations, with separate authorization for the target. Follow it with `20261221203411_match_program_label_validation.sql` so titles and themes follow the same whitespace rules in the app and the database. It preserves existing rows. An older record with an unreadable title needs review before use.
+
+The restore command uses the existing membership check, writer, revision lock and retry receipt. It accepts only an already-upgraded target and never converts a legacy household. The server preserves existing archives, identities, program structure and reviewed recipe pins. Missing runs may be reconstructed under their original IDs. A backup cannot overwrite a different active run, remove later weeks, republish unreviewed recipes, or alter any private row.
+
+The shared format `in-the-bank.household` version 1 contains only the household ID, source revision, validated household header and runs. Each run includes its ID, revision, metadata, saved archive header or null, week count, ordered week data and pinned recipe content with revisions. The receiver validates the entire graph before previewing counts and the active run. Explicit confirmation downloads the previous household before queuing a restore. Keep that download. Atomic restores are subject to the 8 MiB command limit and available local storage. Export remains possible above that limit. A rejected restore never partially updates the server.
+
+The separate `in-the-bank.private` file is for the signed-in user. Neither private backups nor device recovery files are household restore inputs. Portable menu interchange is a separate feature.
 
 For a consistent shared backup, read the household header, page through its runs, pinned recipe rows and ordered weeks, then recheck the header revision. Restart the read if it changed. Whitelist the shared fields listed above and validate scope, IDs, revisions, counts and record shapes. The first `templateWeeks` definitions reconstruct the pinned template. Appended weeks follow it. The pure `project` helper keeps private records separate. Export wellness and private weeks independently for the current account, checking its own header revision. Preserve unresolved keys even when the original household is unavailable. Internal slot keys and request receipts are server bookkeeping and must stay out of backups.
 

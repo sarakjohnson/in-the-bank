@@ -187,3 +187,10 @@ Follow the release review in [AGENTS.md](../AGENTS.md) before promotion. Record 
 - `tests/sync.test.cjs` covers idle polling, independent streams, late acknowledgements, multi-tab conflicts, older cached writers and explicit resolution. The authenticated browser suite closes the offline editor, polls from another tab, activates an updated worker, reloads and verifies both edits after reconnect.
 - `supabase/tests/program-release.sql` checks the default upgrade hold for owner and member, retained legacy saves and atomic archive capture. The open-gate tests use transaction-local DDL rolled back at the end. Run them in the disposable test cluster. Hosted household CI uses the existing legacy contract and never applies migrations.
 - `tests/program-storage.test.cjs` checks archived settings, recipe pins, repeated and appended weeks, invalid scopes and missing history. Physical device acceptance remains separate.
+
+### Spec 005
+
+- Run `npm test` for the legacy draft matrix, request replay, mixed versions, concurrent edits, changed run IDs, cache validation, quota failures, paged backup reads and restore confirmation.
+- Run `npm run test:browser` for the upgraded current-week client, cached worker rotation, shared and private offline recovery, backup cancellation and revoked access in Chromium and WebKit.
+- Run `bash scripts/test-program-storage.sh` for PostgreSQL 17. The browser fixture generates a 33-day household and an archive. The SQL transaction tests malformed input, stale revisions, repeat delivery, immutable history and private isolation.
+- Run `npm run test:staging` in the disposable stack for the signed-in browser restore. The temporary project alone gets a test signup fixture for an already-upgraded, empty household. Both upgrade guards stay enabled. The hosted job runs only the original synthetic household flow. Never install the signup fixture on staging or production.

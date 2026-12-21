@@ -9,7 +9,14 @@ for attempt in {1..60}; do
   if docker exec "$db" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then break; fi
   sleep 1
 done
-for file in supabase/tests/support/bootstrap.sql supabase/migrations/*.sql supabase/tests/*.sql; do
+for file in supabase/tests/support/bootstrap.sql supabase/migrations/*.sql; do
+  echo "Checking $file"
+  sql < "$file" >/dev/null
+done
+# Hosted postgres cannot grant USAGE on the managed auth schema to the writer.
+# Reproduce those privileges before executing the rollback and concurrency suites.
+sql -c 'revoke usage on schema auth from itb_program_writer'
+for file in supabase/tests/*.sql; do
   echo "Checking $file"
   sql < "$file" >/dev/null
 done

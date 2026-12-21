@@ -71,13 +71,14 @@ async function register(browser, recover) {
 }
 
 async function run() {
-  const publishableKey = process.env.ITB_LOCAL_KEY;
-  if (!publishableKey?.startsWith('sb_publishable_')) throw Error('Missing local key');
+  const hosted = process.argv.includes('--hosted') ? require('./hosted.cjs') : null;
+  const publishableKey = hosted ? process.env.ITB_STAGING_PUBLISHABLE_KEY : process.env.ITB_LOCAL_KEY;
+  if (!publishableKey?.startsWith('sb_publishable_')) throw Error('Missing test key');
   const dir = await fs.mkdtemp(join(tmpdir(),'itb-shell-'));
   let browser, server;
   try {
-    // Always override build config. No production .env file or cloud endpoint.
-    build(dir,{config:{url:api,publishableKey}});
+    // Always override build config. Never use the production .env file.
+    build(dir,{config:{url:hosted?.url || api,publishableKey}});
     let previous = true;
     server = createServer(dir, (file,bytes) => {
       if (file !== 'sw.js' || !previous) return bytes;
@@ -85,13 +86,19 @@ async function run() {
     });
     server.listen(3000,'127.0.0.1');
     await once(server,'listening');
-    browser = await chromium.launch();
-    const accounts = [];
-    for (let i=0; i<3; i++) {
-      phase('Register a synthetic user');
-      accounts.push(await register(browser,i===0));
+    const {PATH,HOME,LANG,TMPDIR} = process.env;
+    browser = await chromium.launch({env:{PATH,HOME,LANG,TMPDIR}});
+    const test = accounts => household(browser,url,accounts,phase,() => { previous = false; }, Boolean(hosted));
+    if (hosted) {
+      await hosted.withAccounts(test,phase);
+    } else {
+      const accounts = [];
+      for (let i=0; i<3; i++) {
+        phase('Register a synthetic user');
+        accounts.push(await register(browser,i===0));
+      }
+      await test(accounts);
     }
-    await household(browser,url,accounts,phase,() => { previous = false; });
     console.log('PASS Level 2 household acceptance');
   } finally {
     await browser?.close();

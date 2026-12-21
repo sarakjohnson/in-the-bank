@@ -108,3 +108,7 @@ References: [Supabase publishable keys](https://supabase.com/docs/guides/getting
 ## Proposed program storage
 
 [Spec 004 storage](PROGRAM_STORAGE.md) introduces an explicit, revision-checked upgrade to household v4 and private v2 with separately paged weeks. The migration is pending review and has not been applied to the hosted project. Keep legacy clients on the current contract until the upgraded writer and recovery flow are ready.
+
+## Release candidate testing
+
+See [hosted staging](PROGRAM_STORAGE.md#hosted-staging) for the isolated project's migration history and [Level 2](VALIDATION.md#hosted-level-2) for the synthetic-account checks. The production migration history above does not apply to that project.

@@ -78,12 +78,14 @@ async function checkAccess(page, household, otherUser, isMember) {
   assert.deepEqual(result, [1,1,0,isMember ? 1 : 0,0,0]);
 }
 
-async function household(browser, url, accounts, phase, upgrade) {
-  phase('Sign in to three independent households');
+async function household(browser, url, accounts, phase, upgrade, hosted) {
+  phase('Sign in to three independent profiles');
   const [owner, member, outsider] = await Promise.all(accounts.map(a => signIn(browser,url,a)));
   const home = p => p.evaluate(() => BankCloud.identity.householdId);
   const homes = await Promise.all([owner,member,outsider].map(home));
-  assert.equal(new Set(homes).size, 3);
+  assert.equal(new Set(homes).size, hosted ? 2 : 3);
+  assert.notEqual(homes[0],homes[1]);
+  assert.notEqual(homes[0],homes[2]);
   await settings(owner);
   await owner.locator('[data-a="cloudinvite"]').click();
   const code = await owner.locator('#modal textarea').inputValue();

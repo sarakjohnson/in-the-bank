@@ -320,3 +320,159 @@ test('when all writes fail, warn the user and keep the previous durable edit int
   assert.deepEqual(new Map(a.storage),before);
  }finally{a.store.dispose()}
 });
+
+const {Session,transport}=require('../program-client.js');
+const {fixture:programFixture,model,identity,home,userId}=require('./support/program-fixture.cjs');
+function scenario(){
+ const f=programFixture(),storage=new Map(),writes=[];
+ storage.getItem=k=>storage.get(k)??null;
+ storage.setItem=(k,v)=>storage.set(k,v);
+ storage.removeItem=k=>storage.delete(k);
+ const receipts=new Map();
+ const api={bootstrap:async()=>clone(f.state.data),load:async()=>clone(f.state),backup:async()=>clone(f.file),
+  async write(op){
+   writes.push(clone(op));
+   if(receipts.has(op.requestId))return receipts.get(op.requestId);
+   const key=op.kind+'_revision';
+   if(f.state.data[key]!==op.revision)throw Object.assign(Error('Stale revision'),{code:'40001'});
+   if(op.command.action==='edit')f.state.run.weeks[1]=clone(op.command.weeks[0]);
+   if(op.command.action==='private-save')f.state.personal=[clone(op.command.week)];
+   const ack=++f.state.data[key];receipts.set(op.requestId,ack);return ack;
+  }};
+ const open=async(offline=false,options={})=>{
+  const session=new Session({identity,model,storage,api,...options});
+  await session.start(null,offline);return session;
+ };
+ return {f,writes,storage,api,open};
+}
+for(const version of [1,2,3])test('upgraded program preserves unsent v'+version+' and private drafts without replay or downgrade',async()=>{
+ const {storage,open,writes}=scenario();
+ const old=fixture({storage,userId,householdId:home});
+ const value={...household(),version,dinner:7};
+ if(version>=2)value.completed={};
+ if(version>=3)value.shopping={};
+ old.store.queue('household',value);
+ old.store.queue('wellness',{...privateDefaults(),journal:{'2026-11-29':{Notes:'Previous private entry'}}});
+ old.store.dispose();
+ const before=new Map(storage);
+ const session=await open();
+ await session.sync();
+ assert.match(session.conflicts.household,/legacy/);
+ assert.match(session.conflicts.wellness,/legacy/);
+ for(const [key,raw] of before)assert.equal(storage.get(key),raw);
+ assert.match(JSON.stringify(session.recovery()),/Previous private entry/);
+ assert.equal(writes.length,0);
+ const copy=session.recovery();
+ await assert.rejects(session.resolve(false,copy));
+ storage.set(old.store.metaKey,storage.get(old.store.metaKey)+' ');
+ await assert.rejects(session.resolve(true,copy),/New edits/);
+ await session.resolve(true,session.recovery());
+ assert.equal(session.hasPending(),false);
+});
+test('a program retries the same request after a lost response and saves personal work independently',async()=>{
+ const {open,f,writes,api}=scenario(),s=await open();
+ const first=s.queue('household',f.shared);
+ s.queue('wellness',f.personal);
+ const write=api.write;
+ api.write=async op=>{const n=await write(op);if(op.requestId===first)throw Error('Failed to fetch');return n};
+ await s.sync();
+ assert.equal(s.pending.household.length,1);
+ assert.equal(s.pending.wellness.length,0);
+ assert.equal(f.state.personal[0].journal[f.shared.runId+'/day/extra0'].Notes,'Only me');
+ assert.doesNotMatch(JSON.stringify(writes[0]),/Only me/);
+ api.write=write;
+ const reopened=await open(true);
+ await reopened.sync();
+ assert.deepEqual(writes[2],writes[0]);
+ assert.equal(f.state.data.household_revision,4);
+ assert.equal(reopened.hasPending(),false);
+});
+test('an archived program never receives an offline edit meant for its predecessor',async()=>{
+ const {open,f,writes}=scenario(),s=await open();
+ s.queue('household',f.shared);s.queue('wellness',f.personal);
+ const b=await open(true);
+ assert.deepEqual(b.view.run.weeks.at(-1).manual,['Edited']);
+ f.state=programFixture('replacement').state;
+ f.state.data.household_revision++;
+ await b.sync();
+ assert.match(b.conflicts.household,/second/);
+ assert.match(b.conflicts.wellness,/second/);
+ assert.equal(writes.length,0);
+ assert.equal(b.view.run.runId,f.state.run.runId);
+ assert.equal(b.recovery().records.length,2);
+});
+test('a second device wins the revision race without erasing local work',async()=>{
+ const {open,f,writes}=scenario(),s=await open();
+ s.queue('household',f.shared);
+ f.state.data.household_revision++;
+ f.state.run.weeks.at(-1).manual=['Partner'];
+ await s.sync();
+ assert.match(s.errors.household,/conflicts/);
+ assert.equal(writes[0].revision,3);
+ assert.equal(f.state.run.weeks.at(-1).manual[0],'Partner');
+ assert.match(JSON.stringify(s.recovery()),/Edited/);
+ await s.resolve(true,s.recovery());
+ assert.equal(s.view.run.weeks.at(-1).manual[0],'Partner');
+});
+test('versioned household backup round-trips 33 days plus history with explicit confirmation only',async()=>{
+ const {open,writes,api,f}=scenario(),s=await open();
+ const file=JSON.parse(JSON.stringify(await s.backup()));
+ assert.equal(file.runs[1].weeks.flatMap(w=>w.days).length,33);
+ assert.equal(file.runs[0].archive.activeRunId,'legacy/'+home);
+ assert.doesNotMatch(JSON.stringify(file),/"(wellness|bank|journal|experiments|user_id)":/);
+ for(const change of [
+  x=>x.journal={},x=>x.runs[1].weeks[3].bank={},x=>x.runs[1].weeks[3].manual=false,
+  x=>x.runs[0].archive=null,x=>x.runs[1].weeks.pop(),x=>x.runs[1].weeks.push(x.runs[1].weeks[0]),
+  x=>x.householdId='other',x=>x.runs[1].meta.private={},x=>x.runs[1].recipes.push({content:{},revision:2}),
+  x=>x.runs[1].weeks[0].days[0].journal={},x=>x.runs[0].runId=x.runs[1].runId,x=>x.version=2]){
+  const invalid=clone(file);change(invalid);
+  await assert.rejects(s.restore(invalid,()=>true));
+ }
+ assert.equal(await s.restore(file,()=>false),false);assert.equal(writes.length,0);
+ const applied=await s.restore(file,(summary,before)=>{
+  assert.equal(summary.weeks,9);assert.equal(summary.days,59);
+  assert.deepEqual(before,file);return true;
+ });
+ assert.equal(applied,true);assert.equal(writes.length,1);
+ assert.deepEqual(writes[0].command,{action:'restore',backup:file});
+ assert.deepEqual(f.state.personal,[]);
+});
+test('wrong account, revoked access, expired session and malformed cached windows fail closed',async()=>{
+ const {open,storage,api,f}=scenario(),s=await open();
+ const authorized=()=>false;
+ await assert.rejects(open(true,{identity:{...identity,userId:'other'}}));
+ await assert.rejects(open(true,{authorized}),/expired/);
+ const key=s.cacheKey(f.state.data),old=storage.get(key);
+ storage.set(key,old.replace('"manual":[]','"manual":false'));
+ await assert.rejects(open(true));
+ storage.set(key,old);
+ s.queue('household',f.shared);
+ api.bootstrap=async()=>{throw Object.assign(Error('Denied'),{code:'42501'})};
+ await s.sync();
+ assert.equal(s.closed,true);assert.equal(storage.has(s.identityKey),false);
+ assert.equal(s.hasPending(),true);
+ assert.throws(()=>s.queue('household',f.shared),/expired/);
+});
+test('program quota errors and invalid remote records keep the last valid window',async()=>{
+ const {open,storage,f}=scenario(),s=await open();
+ const before=new Map(storage);
+ f.state.run.weeks[0].manual=false;
+ f.state.data.household_revision++;
+ await s.sync();
+ assert.deepEqual(new Map(storage),before);
+ assert.ok(s.errors.network);
+ storage.setItem=()=>{throw Error('quota')};
+ assert.throws(()=>s.queue('household',f.shared),/export/);
+ assert.deepEqual(s.recovery().unsaved.command,f.shared);
+ assert.deepEqual(new Map(storage),before);
+});
+test('same-revision offline drafts in two tabs are never automatically merged',async()=>{
+ const {open,storage,f,writes}=scenario(),a=await open(),b=await open();
+ a.queue('household',f.shared);
+ assert.throws(()=>b.queue('household',f.shared),/New edits/);
+ const prior=a.pending.household[0],copy={...prior,requestId:crypto.randomUUID()};
+ storage.set(a.key(copy),JSON.stringify(copy));
+ await a.sync();
+ assert.equal(writes.length,0);assert.match(a.conflicts.household,/Competing/);
+ assert.equal(a.recovery().records.length,2);
+});

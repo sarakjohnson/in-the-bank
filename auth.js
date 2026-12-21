@@ -50,29 +50,76 @@
   expiresAt=session.expires_at*1000;
   if(!Number.isFinite(expiresAt)||expiresAt<=Date.now()){showAuth('Your session has expired. Connect and sign in again.');return;}
   if(activeUser===session.user.id)return booting;
+  if(!activeUser&&loaded){location.reload();return}
   if(activeUser&&activeUser!==session.user.id){location.reload();return}
   activeUser=session.user.id;
   booting=(async()=>{
    message('Loading your household…');
    let {data,error}=await client.rpc('itb_bootstrap',{initial_household:BankState.householdDefaults()});
    const identityKey='in-the-bank:'+session.user.id+':identity';
+   let offlineProgram=false;
    if(error){
     // An offline copy is available only to a previously signed-in, unexpired session.
     // Authorization errors must never fall back to cached household permissions.
-    const networkFailure=!error.status&&!error.code&&/failed to fetch|load failed|networkerror|fetcherror/i.test(error.message||'');
-    if(!networkFailure)throw Error('Could not load your household: '+error.message);
-    let cached;
-    try{cached=JSON.parse(localStorage.getItem(identityKey));const pending=JSON.parse(localStorage.getItem('in-the-bank:'+session.user.id+':'+cached.householdId+':pending'));data={household_id:cached.householdId,role:cached.role,household:pending.household.data,household_revision:pending.household.revision,wellness:pending.wellness.data,wellness_revision:pending.wellness.revision}}catch{throw Error('Connect to load this account before using it offline.');}
+    if(!BankProgramClient.network(error)){
+     try{localStorage.removeItem(identityKey)}catch{}
+     throw Error('Could not load your household: '+error.message);
+    }
+    try{
+     const cached=JSON.parse(localStorage.getItem(identityKey));
+     data={household_id:cached.householdId,role:cached.role};
+     offlineProgram=cached.program===true;
+     if(!offlineProgram){
+      const pending=JSON.parse(localStorage.getItem('in-the-bank:'+session.user.id+':'+cached.householdId+':pending'));
+      Object.assign(data,{household:pending.household.data,household_revision:pending.household.revision,
+       wellness:pending.wellness.data,wellness_revision:pending.wellness.revision});
+     }
+    }catch{throw Error('Connect to load this account before using it offline.')}
    }
    if(!/^[0-9a-f-]{36}$/i.test(data?.household_id)||!['owner','member'].includes(data.role))throw Error('The server returned an invalid household. Your device copy has been kept.');
    const identity={userId:session.user.id,householdId:data.household_id,email:session.user.email,role:data.role};
+   const authorized=()=>activeUser===identity.userId&&Date.now()<expiresAt&&!recovery;
+   const lock=()=>{
+    clearInterval(poll);
+    try{localStorage.removeItem(identityKey)}catch{}
+    store?.dispose();activeUser=null;
+    el('settings').onclick=null;document.querySelector('.brand').onclick=null;
+    delete globalThis.BankCloud;
+    showAuth('Household access changed or expired. Connect and sign in again.');
+   };
+   if(offlineProgram||data.household?.version===4||data.wellness?.version===2){
+    const model=BankProgramClient.createClient({recipes:RECIPES,dinners:DINNERS});
+    const api=BankProgramClient.transport(client,identity,model);
+    store=new BankProgramClient.Session({identity,model,api,storage:localStorage,authorized,onLock:lock});
+    await store.start(data,offlineProgram);
+    store.guard();
+    globalThis.BankCloud={identity,store,retry:()=>store.sync()};
+    BankProgramApp.mount(store,client);loaded=true;
+    poll=setInterval(()=>{if(!authorized())store.lock();else if(document.visibilityState==='visible')store.sync()},15000);
+    window.addEventListener('online',()=>store.sync());
+    if(!offlineProgram&&store.hasPending())store.sync();
+    return;
+   }
    const recipeStatus=await BankRecipes.load({client,storage:localStorage,userId:identity.userId,householdId:identity.householdId,catalog:RECIPES,dinners:DINNERS});
    const tables={household:'itb_household_state',wellness:'itb_wellness_state'};
    const ids={household:['household_id',identity.householdId],wellness:['user_id',identity.userId]};
+   function validateResult(result){
+    if(result.error){
+     if(BankProgramClient.denied(result.error))lock();
+     throw result.error;
+    }
+    return result.data;
+   }
    const api={
-    async read(kind){const [column,id]=ids[kind];const result=await client.from(tables[kind]).select('data,revision').eq(column,id).single();if(result.error)throw result.error;return result.data;},
-    async write(kind,revision,value){const [column,id]=ids[kind];const result=await client.from(tables[kind]).update({data:value,revision:revision+1}).eq(column,id).eq('revision',revision).select('revision').maybeSingle();if(result.error)throw result.error;return result.data?.revision??null;}
+    async read(kind){if(!authorized())throw Error('Sign in again');const [column,id]=ids[kind];const result=await client.from(tables[kind]).select('data,revision').eq(column,id).single();const row=validateResult(result);
+     if(row?.data?.version===(kind==='household'?4:2)){
+      // Reload through bootstrap. The new client reviews legacy drafts in place.
+      location.reload();throw Error('The plan format changed. Reload to update.');
+     }
+     return row;},
+    async write(kind,revision,value){if(!authorized())throw Error('Sign in again');const [column,id]=ids[kind];const result=await client.from(tables[kind]).update({data:value,revision:revision+1}).eq(column,id).eq('revision',revision).select('revision').maybeSingle();return validateResult(result)?.revision??null;}
    };
+   if(!authorized())throw Error('Session expired. Sign in again.');
    store=new BankSync.Store({api,storage:localStorage,userId:identity.userId,householdId:identity.householdId,initial:data,validate:{household:engine.validImport,wellness:BankState.validPrivate}});
    try{localStorage.setItem(identityKey,JSON.stringify({householdId:identity.householdId,role:identity.role}))}catch{store.errors.local='Could not save an offline account copy. Keep this page open and export a backup.';}
    globalThis.BankCloud={identity,store,keys:store.keys,recipeMessage:recipeStatus.message,

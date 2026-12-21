@@ -34,9 +34,38 @@ globalThis.Supabase={createClient(){
     if(localStorage.getItem('fixture:deny'))return {error:{message:'Permission denied',code:'42501',status:403}};
     const h=record('household'),w=record('wellness');return {data:{household_id:home,role:'owner',household:h.data,household_revision:h.revision,wellness:w.data,wellness_revision:w.revision}};
    }
+   if(name==='itb_program_write'){
+    const {command,expected_revision}=args;
+    if(localStorage.getItem('fixture:offline'))return {error:{message:'Failed to fetch'}};
+    const kind=command.action==='private-save'?'wellness':'household',snapshot=record(kind);
+    if(expected_revision!==snapshot.revision)return {error:{code:'40001',message:'Stale revision'}};
+    const file=read('fixture:program');
+    const run=file.runs.find(r=>r.runId===command.runId);
+    if(command.action==='edit'){
+     for(const w of command.weeks)run.weeks[run.weeks.findIndex(x=>x.id===w.id)]=w;
+     write('fixture:program',file);
+    }else if(command.action==='private-save')write('fixture:personal',[{run_id:run.runId,week_id:command.week.id,data:command.week,revision:1}]);
+    else return {error:{message:'Unexpected command'}};
+    write('fixture:program-writes',[...(read('fixture:program-writes')||[]),command.action]);
+    snapshot.revision++;write(key(kind),snapshot);return {data:snapshot.revision};
+   }
    if(name==='itb_create_invite')return {data:{code:'a'.repeat(64),expires_at:new Date(Date.now()+86400000).toISOString()}};
    return {data:home};
  },from(table){
+   if(table.startsWith('itb_program_')||table==='itb_private_weeks'){
+    const file=read('fixture:program');
+    let rows=table==='itb_program_runs'?file.runs.map(r=>({household_id:home,run_id:r.runId,revision:r.revision,
+     meta:r.meta,week_count:r.weekCount,archived_household:r.archive})):
+     table==='itb_program_weeks'?file.runs.flatMap(r=>r.weeks.map((data,position)=>({household_id:home,run_id:r.runId,position,data,
+      is_open:data.days.some(d=>!data.completed[r.runId+'/day/'+d.id])}))):
+     table==='itb_private_weeks'?(read('fixture:personal')||[]).map(w=>({...w,user_id:uid()})):[];
+    let columns,one=false;
+    const query={select(c){columns=c.split(',');return query},order(){return query},
+     eq(k,v){rows=rows.filter(r=>r[k]===v);return query},in(k,v){rows=rows.filter(r=>v.includes(r[k]));return query},
+     single(){one=true;return query},range(i,j){rows=rows.slice(i,j+1);return query},limit(n){rows=rows.slice(0,n);return query},
+     then(ok){const list=rows.map(r=>Object.fromEntries(columns.map(k=>[k,r[k]])));ok({data:one?list[0]:list})}};
+    return query;
+   }
    if(table==='itb_recipe_content')return {select(){return {async eq(){
     if(!navigator.onLine||localStorage.getItem('fixture:offline'))return {error:{message:'TypeError: Failed to fetch'}};
     if(localStorage.getItem('fixture:recipe-deny'))return {error:{message:'Permission denied',code:'42501',status:403}};
@@ -148,6 +177,69 @@ const signIn=async page=>{await page.locator('#auth-email').fill('synthetic@exam
        assert.deepEqual(errors,[]);
       }finally{legacyValidator=false;workerSuffix='';await c.close()}
      }
+    });
+    await check(name+': upgraded program restores pending work across a worker update and locks revoked access',async()=>{
+     const {fixture,home,userId}=require('./support/program-fixture.cjs');
+     const {file,state}=fixture();
+     const c=await browser.newContext({viewport:{width:320,height:844},isMobile:true,hasTouch:true});
+     workerSuffix='-window-before';
+     try{
+      const p=await c.newPage(),errors=[];
+      p.on('pageerror',e=>errors.push(e.message));
+      await p.goto(url);
+      await p.evaluate(({home,userId,file,state})=>{
+       localStorage.setItem('fixture:program',JSON.stringify(file));
+       localStorage.setItem('fixture:server:household:'+home,JSON.stringify({data:state.data.household,revision:3}));
+       localStorage.setItem('fixture:server:wellness:'+userId,JSON.stringify({data:state.data.wellness,revision:2}));
+       localStorage.setItem('in-the-bank:'+userId+':'+home+':pending',JSON.stringify({
+        household:{data:{...BankState.householdDefaults(),dinner:7},revision:0,dirty:true},
+        wellness:{data:BankState.privateDefaults(),revision:0,dirty:false}
+       }));
+      },{file,state,home,userId});
+      await signIn(p);
+      await p.getByText('Week 5 of 5',{exact:true}).waitFor();
+      await p.waitForFunction(()=>!!navigator.serviceWorker.controller&&!BankCloud.store.running);
+      assert.equal(await p.evaluate(()=>BankCloud.store.view.run.weeks.length),2);
+      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await p.locator('#app-status').filter({hasText:'legacy/'}).waitFor();
+      await p.locator('#settings').click();
+      await p.getByText('Export device recovery copy',{exact:true}).waitFor();
+      p.once('dialog',d=>d.accept());
+      await p.getByText('Load server version',{exact:true}).click();
+      await p.waitForFunction(()=>!BankCloud.store.hasPending());
+      // Preview and cancel, then reject a private field before any write.
+      const upload=value=>p.locator('#restore-program').setInputFiles({
+       name:'household.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
+      let preview='';
+      p.once('dialog',async d=>{preview=d.message();await d.dismiss()});
+      await upload(file);
+      await p.waitForFunction(()=>document.querySelector('#restore-program')?.files.length===0);
+      assert.match(preview,/2 programs · 9 weeks · 59 days/);
+      await upload({...file,journal:{}});
+      await p.locator('#app-status').filter({hasText:'complete household backup'}).waitFor();
+      assert.equal(await p.evaluate(()=>localStorage.getItem('fixture:program-writes')),null);
+      await p.getByText('This week',{exact:true}).click();
+      await p.evaluate(()=>localStorage.setItem('fixture:offline','yes'));
+      await p.getByText('Complete day',{exact:true}).click();
+      await p.getByText('Bank this day privately',{exact:true}).first().click();
+      await p.waitForFunction(()=>BankCloud.store.pending.household.length===1&&BankCloud.store.pending.wellness.length===1);
+      workerSuffix='-window-after';
+      await p.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
+      await Promise.all([p.waitForEvent('load'),p.locator('[data-a="swupdate"]').click()]);
+      await p.getByText('Reopen day',{exact:true}).first().waitFor();
+      await p.getByText('Remove from my bank',{exact:true}).first().waitFor();
+      await p.evaluate(()=>{localStorage.removeItem('fixture:offline');return BankCloud.retry()});
+      await p.waitForFunction(()=>!BankCloud.store.hasPending());
+      assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('fixture:program-writes'))),['edit','private-save']);
+      await p.reload();await p.getByText('Remove from my bank',{exact:true}).first().waitFor();
+      await p.evaluate(()=>{localStorage.setItem('fixture:deny','yes');return BankCloud.retry()});
+      await p.locator('#auth-message').filter({hasText:'access changed or expired'}).waitFor();
+      assert.equal(await p.locator('#nav button').count(),0);
+      await p.evaluate(()=>localStorage.setItem('fixture:offline','yes'));
+      await p.reload();
+      await p.locator('#auth-message').filter({hasText:'Connect to load'}).waitFor();
+      assert.deepEqual(errors,[]);
+     }finally{workerSuffix='';await c.close()}
     });
     await check(name+': an idle tab and a worker update preserve offline portions and a private check-in',async()=>{
      workerSuffix='-before-drafts';

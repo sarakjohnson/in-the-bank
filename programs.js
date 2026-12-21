@@ -155,14 +155,14 @@
     }
     // The storage codec has validated the complete run, header, weeks and pins.
     // Derive stable slots from the stored definitions, never today's calendar.
-    function fromArchive(householdId, header, meta, records) {
+    function fromArchive(householdId, header, meta, records, partial = false) {
       const runId = header.activeRunId;
       const weeks = records.map(w => ({ id: w.id.slice(runId.length + 6), days: w.days }));
       validateWeeks(weeks, pinned);
       const template = pinTemplate({ version: 1, id: meta.templateId, revision: meta.templateRevision,
         title: meta.title, mode: meta.mode, weeks: weeks.slice(0, meta.templateWeeks) }, pinned);
       const run = { id: runId, template, catalog, weeks: slots(runId, weeks), aliases: {} };
-      if (runId === 'legacy/' + householdId) {
+      if (!partial && runId === 'legacy/' + householdId) {
         const expected = reset.weeks.flatMap(w => w.days.map(d => d.id));
         const actual = template.weeks.flatMap(w => w.days.map(d => d.id));
         if (template.id !== reset.id || actual.length !== expected.length || actual.some((k,i) => k !== expected[i])) {

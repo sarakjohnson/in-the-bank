@@ -21,7 +21,8 @@ for file in supabase/tests/*.sql; do
   sql < "$file" >/dev/null
 done
 node tests/support/program-parity.cjs | sql >/dev/null
-echo 'Browser and SQL fixtures agree'
+node tests/support/program-restore.cjs | sql >/dev/null
+echo 'Browser and SQL fixtures agree. Verified atomic household restore and isolated personal records.'
 
 # These two sessions need a committed synthetic user, so run the race only
 # in the disposable cluster above. Hold the first transaction until the other

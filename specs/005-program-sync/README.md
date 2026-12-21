@@ -1,5 +1,5 @@
 ---
-status: planned
+status: in-progress
 created: 2026-12-20
 priority: high
 tags:
@@ -11,9 +11,11 @@ depends_on:
 - '004'
 parent: '001'
 created_at: 2026-12-20T21:19:25.988031Z
-updated_at: 2026-12-20T21:19:25.988031Z
+updated_at: 2026-12-21T20:16:10.640960Z
+transitions:
+- status: in-progress
+  at: 2026-12-21T20:16:10.640960Z
 ---
-
 # Upgrade clients, offline edits and household backups safely
 
 ## Overview

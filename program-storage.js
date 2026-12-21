@@ -99,6 +99,7 @@
       const weekIds = new Set(), dayIds = new Set();
       model.validateWeeks(run.weeks.map(w => ({ id: w.definitionId, days: w.days.map(d => d.definition) })));
       if (meta.templateWeeks > run.weeks.length) throw Error('Incomplete template');
+      const pickWeek = (map, id, fallback) => Object.hasOwn(map, id) ? map[id] : fallback;
       const weeks = run.weeks.map(({ id, days, definitionId }) => {
         if (id !== run.id + '/week/' + definitionId) throw Error('Invalid week identity');
         weekIds.add(id);
@@ -108,8 +109,8 @@
         }
         const pick = map => Object.fromEntries(days.filter(d => Object.hasOwn(map, d.id)).map(d => [d.id, map[d.id]]));
         return checked('week', { version: 1, id, days: days.map(d => d.definition), meals: pick(run.meals),
-          variations: pick(run.variations), completed: pick(run.completed), purchased: run.purchased[id] || {},
-          prep: run.prep[id] || {}, manual: run.manual[id] || [], shopping: run.shopping[id] || null });
+          variations: pick(run.variations), completed: pick(run.completed), purchased: pickWeek(run.purchased, id, {}),
+          prep: pickWeek(run.prep, id, {}), manual: pickWeek(run.manual, id, []), shopping: pickWeek(run.shopping, id, null) });
       });
       function requireKeys(maps, ids) {
         if (!maps.every(map => every(map, key => ids.has(key)))) throw Error('Unknown slot in program data');

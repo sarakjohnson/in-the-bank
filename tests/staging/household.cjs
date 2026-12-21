@@ -208,14 +208,12 @@ async function household(browser, url, accounts, phase, upgrade, hosted) {
   await join(second,nextInvite);
   await second.waitForFunction(id => globalThis.BankCloud?.identity.householdId === id, homes[2]);
   await ready(second);
-  // The original member still has a valid session and the old household on screen.
-  // Exercise server authorization with that session before reloading its identity.
-  await member.evaluate(() => BankCloud.retry());
-  await member.locator('#app-status').filter({hasText:'Cannot refresh household'}).waitFor();
-  await setPortions(member,7);
-  await member.waitForFunction(() => BankCloud.store.parts.household.dirty);
-  await member.evaluate(() => BankCloud.retry());
-  await member.waitForFunction(() => BankCloud.store.conflicts.household || BankCloud.store.errors.household);
+  // The old session must now lock instead of showing stale household data.
+  // checkAccess below independently attempts a denied read and write.
+  await member.evaluate(() => globalThis.BankCloud?.retry());
+  await member.locator('#auth-message').filter({hasText:'access changed or expired'}).waitFor();
+  assert.equal(await member.locator('#nav button').count(),0);
+  assert.equal(await member.evaluate(id=>localStorage.getItem('in-the-bank:'+id+':identity'),accounts[1].id),null);
   await sync(fresh);
   assert.equal(await fresh.evaluate(() => BankCloud.store.parts.household.data.dinner),3);
   await member.reload();

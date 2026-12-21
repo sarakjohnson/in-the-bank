@@ -12,7 +12,8 @@ cp -R "$root/supabase/migrations" supabase/
 node <<'NODE'
 const fs = require('node:fs');
 const file = 'supabase/config.jsonc';
-let body = fs.readFileSync(file,'utf8');
+// Keep container listeners below the runner's ephemeral client port range.
+let body = fs.readFileSync(file,'utf8').replace(/: 5432(\d)\b/g, ': 2432$1');
 for (const [from,to] of [
   ['"enable_confirmations": false','"enable_confirmations": true'],
   ['"email_sent": 2,','"email_sent": 12,'],

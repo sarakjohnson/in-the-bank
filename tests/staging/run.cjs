@@ -9,9 +9,9 @@ const { chromium } = require('playwright');
 const { build } = require('../../scripts/build.cjs');
 const { createServer } = require('../../scripts/serve.cjs');
 const { household } = require('./household.cjs');
-const api = 'http://127.0.0.1:54321';
+const api = 'http://127.0.0.1:24321';
 const url = 'http://127.0.0.1:3000/in-the-bank/';
-const inbox = 'http://127.0.0.1:54324/api/v1/';
+const inbox = 'http://127.0.0.1:24324/api/v1/';
 let step = 'start isolated stack';
 function phase(name) {
   step = name;

@@ -45,3 +45,21 @@ If a fetch, upgrade, validation or save fails, retain the original and pending c
 Run `npm test` and `bash scripts/test-program-storage.sh` from the repository root with Docker available. The latter starts a disposable network-isolated PostgreSQL 17 database and installs a minimal Auth fixture. It checks historical migrations, rollback tests, client/SQL parity and two concurrent upgrade sessions. Never run the support bootstrap on a real project.
 
 The new migration creates a non-login, RLS-bound writer role. Only the guarded function in the unexposed `itb_program` schema runs as that role. The public RPC uses caller privileges. Verify role creation and ownership transfer on staging. Keep the internal schema outside the Data API. Follow [the deployment order](../CONTRIBUTING.md) and [recorded migration mappings](AUTHENTICATION.md) before applying only the new migration with separate authorization. Verify actual Supabase Auth, grants, RLS, client compatibility and rollback fixtures before rollout.
+
+## Hosted staging
+
+The isolated In the Bank Staging database was initialized from an empty project. The first six migrations ran in order. Its managed Auth schema does not grant postgres the right to grant USAGE to the program writer. The original writer failed during its first call to `auth.uid()` despite the requested grant. The new forward migration binds that lookup at definition time in a SQL-standard, security-invoker helper. The non-login writer still runs with RLS and cannot look up objects in the Auth schema by name. No historical migration or client format changed.
+
+For a new rollout, apply `20261221183214_bind_program_actor.sql` after `20261220221423_program_storage.sql` before enabling any program writes. The former requires the original writer definition and aborts on an unexpected declaration. The disposable PostgreSQL test now revokes writer access to the Auth schema before running the rollback suites. Staging passed the program rollback suite after this fix. Production remains separate.
+
+| Repository migration | Hosted staging version |
+| --- | --- |
+| 202611290001_household_auth | 20261221181300 |
+| 20261130010726_harden_automatic_rls_function | 20261221181304 |
+| 20261130012748_completion_driven_plan | 20261221181307 |
+| 20261130014202_shopping_status | 20261221181310 |
+| 20261130033342_household_recipe_content | 20261221181314 |
+| 20261220221423_program_storage | 20261221181319 |
+| 20261221183214_bind_program_actor | 20261221183233 |
+
+The security advisor flagged authenticated execution of the existing bootstrap, household lookup, invite and join functions. These are intentional entry points. The rollback checks cover anonymous denial, membership, isolation and invitation replay. The invite table deliberately has no direct client policy. Index recommendations remain for review as data grows. The actor helper is outside public and unavailable to the anonymous and authenticated roles.

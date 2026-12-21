@@ -254,3 +254,69 @@ test('an unreadable draft is backed up before its valid mirror is recovered',()=
   assert.equal(b.store.parts.household.dirty,true);
  }finally{b.store.dispose()}
 });
+
+test('a failed draft write keeps the newer pending copy and the prior draft recoverable',async()=>{
+ let status='';
+ const a=fixture({onStatus:message=>{status=message}});
+ const write=a.storage.setItem;
+ a.store.queue('household',{...household(),dinner:4});
+ a.storage.setItem=(key,value)=>{
+  if(key.includes(':draft:'))throw Error('quota');
+  write(key,value);
+ };
+ a.store.queue('household',{...household(),dinner:5});
+ a.store.dispose();
+ assert.match(status,/Could not save/);
+ assert.equal(JSON.parse(a.storage.get(a.store.metaKey)).household.data.dinner,5);
+ // Even with quota still exhausted a restart must preserve the only copy of 5.
+ const b=fixture({storage:a.storage});
+ try{
+  assert.equal(b.store.parts.household.data.dinner,5);
+  assert.equal(b.store.conflicts.household,true);
+  assert.deepEqual(JSON.parse(b.store.recoveryCopy()).household.map(p=>p.data.dinner).sort(),[4,5]);
+  await b.store.flush();
+  assert.equal(b.writes.length,0);
+ }finally{b.store.dispose()}
+ a.storage.setItem=write;
+ const c=fixture({storage:a.storage});
+ try{
+  assert.deepEqual(JSON.parse(c.store.recoveryCopy()).household.map(p=>p.data.dinner).sort(),[4,5]);
+  assert.doesNotMatch(status,/Changes saved on this device/);
+ }finally{c.store.dispose()}
+});
+
+test('a failed mirror update still restores the newer durable draft and retries it once',async()=>{
+ const a=fixture();
+ const write=a.storage.setItem;
+ a.store.queue('household',{...household(),dinner:4});
+ a.storage.setItem=(key,value)=>{
+  if(key===a.store.metaKey)throw Error('quota');
+  write(key,value);
+ };
+ a.store.queue('household',{...household(),dinner:5});
+ a.store.dispose();
+ a.storage.setItem=write;
+ const b=fixture({storage:a.storage});
+ try{
+  assert.equal(b.store.parts.household.data.dinner,5);
+  await b.store.flush();
+  assert.deepEqual(b.writes.map(w=>w.data.dinner),[5]);
+  assert.equal(b.store.hasPending(),false);
+ }finally{b.store.dispose()}
+});
+
+test('when all writes fail, warn the user and keep the previous durable edit intact',async()=>{
+ let status='';
+ const a=fixture({onStatus:message=>{status=message},api:{write:async()=>{throw Error('offline')}}});
+ try{
+  a.store.queue('household',{...household(),dinner:4});
+  const before=new Map(a.storage);
+  a.storage.setItem=()=>{throw Error('quota')};
+  a.store.queue('household',{...household(),dinner:5});
+  await a.store.flush();
+  assert.match(status,/Keep this page open and export a backup/);
+  assert.doesNotMatch(status,/Changes saved on this device|Your device copy is kept/);
+  assert.equal(a.store.parts.household.data.dinner,5);
+  assert.deepEqual(new Map(a.storage),before);
+ }finally{a.store.dispose()}
+});

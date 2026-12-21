@@ -4,6 +4,7 @@
  const clone=value=>JSON.parse(JSON.stringify(value));
  const unique=()=>root.crypto?.randomUUID?.()??Date.now()+'-'+Math.random().toString(36).slice(2);
  const kinds=['household','wellness'];
+ const sameEdit=(a,b)=>a.revision===b.revision&&JSON.stringify(a.data)===JSON.stringify(b.data);
  const validRevision=n=>Number.isSafeInteger(n)&&n>=0;
  class Store {
   constructor({api,storage,userId,householdId,initial,validate,onStatus=()=>{},onRemote=()=>{}}){
@@ -30,12 +31,14 @@
    for(const kind of kinds){
     const revision=initial[kind+'_revision'], drafts=this.drafts(kind,true);
     let local=pending[kind];
-    // A cached legacy build may have created its own dirty mirror since
-    // the last save. Keep both intents instead of electing a silent winner.
-    const legacyEdit=local?.dirty&&!local.draftKey&&!drafts.some(([,p])=>
-     p.revision===local.revision&&JSON.stringify(p.data)===JSON.stringify(local.data));
-    if(drafts.length&&!legacyEdit){
-     const [key,part]=drafts.find(([k])=>k===local?.draftKey)||drafts[0];
+    // A draft can be superseded before the mirror is refreshed. Conversely,
+    // quota may allow a mirror update but leave its old draft in place.
+    // Preserve divergent edits in that case and for unkeyed legacy writes.
+    const referenced=drafts.find(([key])=>key===local?.draftKey);
+    const matching=local?.dirty&&drafts.find(([,part])=>sameEdit(part,local));
+    const divergent=local?.dirty&&(!local.draftKey||referenced)&&!matching;
+    if(drafts.length&&!divergent){
+     const [key,part]=matching||drafts[0];
      this.draftKeys[kind]=key;
      local=part;
     }
@@ -43,7 +46,7 @@
     if(local?.dirty){
      this.parts[kind]={data:clone(local.data),revision:local.revision,dirty:true};
      if(local.revision!==revision)this.conflicts[kind]=true;
-     if(drafts.length>1)this.markMultiple(kind,drafts);
+     if(drafts.length>1||(drafts.length&&divergent))this.markMultiple(kind,drafts);
     }
    }
    for(const kind of kinds){
@@ -106,13 +109,17 @@
   markMultiple(kind,rows){
    for(const [key] of rows)this.reviewKeys.add(key);
    this.conflicts[kind]=true;this.multiple=true;
-   this.errors.tabs='Other tabs have pending changes. Export the device recovery copy in Settings before loading the server version.';
+   this.errors.tabs='Multiple device copies have pending changes. Export the device recovery copy in Settings before loading the server version.';
   }
   recoveryCopy(){
    const original=this.recoveryKey?this.storage.getItem(this.recoveryKey):null;
    if(!this.multiple)return original;
    const copies={original};
-   for(const kind of kinds)copies[kind]=this.drafts(kind).map(([,part])=>part);
+   for(const kind of kinds){
+    const current=this.parts[kind];
+    copies[kind]=this.drafts(kind).map(([,part])=>part);
+    if(current.dirty&&!copies[kind].some(part=>sameEdit(part,current)))copies[kind].push(current);
+   }
    return JSON.stringify(copies);
   }
   setCallbacks(onStatus,onRemote){this.onStatus=onStatus;this.onRemote=onRemote;this.emit()}
@@ -139,7 +146,7 @@
    const conflicts=Object.keys(this.conflicts).filter(k=>this.conflicts[k]);
    const messages=Object.values(this.errors);
    if(conflicts.length)messages.unshift('Changes conflict with another device in '+conflicts.join(' and ')+'. Export your device copy in Settings before loading the server version.');
-   else if(pending)messages.unshift('Changes saved on this device; waiting to sync.');
+   else if(pending&&!this.errors.local)messages.unshift('Changes saved on this device; waiting to sync.');
    this.onStatus(messages.join(' '));
   }
   queue(kind,data){
@@ -170,7 +177,7 @@
       if(this.persist(kind)&&!part.dirty){
        this.removeDraft(this.draftKeys[kind]);delete this.draftKeys[kind];
       }
-     }catch(error){this.errors[kind]='Could not sync '+kind+' changes. Your device copy is kept; reconnect or retry from Settings.';}
+     }catch(error){this.errors[kind]='Could not sync '+kind+' changes. Reconnect or retry from Settings.';}
     }
    }finally{this.running=false;this.emit();if(Object.entries(this.parts).some(([k,p])=>p.dirty&&!this.conflicts[k]&&!this.errors[k])){clearTimeout(this.timer);this.timer=setTimeout(()=>this.flush(),350)}}
   }

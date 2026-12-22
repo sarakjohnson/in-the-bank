@@ -24,6 +24,16 @@
  const scope=(home,rid)=>({household_id:home,run_id:rid});
  const wireSize=value=>new TextEncoder().encode(JSON.stringify(value).replace(/"(?:[^"\\]|\\.)*"|[,:]/g,m=>m.length===1?m+' ':m)).length;
 
+ // Resolve in menu order. The full rows can be sparse and change when a
+ // second tab edits a distant week. Their array indexes are never day IDs.
+ function activePlan({data,run,outline},seed){
+  const full=new Map(run.weeks.map(w=>[w.id,w]));
+  const rows=outline.map(w=>full.get(w.id)||w);
+  const program=Programs.createPrograms({...seed,reviewed:run.recipes})
+   .fromArchive(data.household_id,data.household,run.meta,rows);
+  return {program,engine:Engine.createProgramEngine(program),full,rows};
+ }
+
  function createClient(seed){
   const codec=Storage.createStorage(seed);
   function header(data,home){
@@ -168,6 +178,19 @@
      complete:i=>({action:'original',snapshot:Engine.togglePlanDay(data.household,i)})};
    }
    if(!run)return null;
+   if(state.outline){
+    const {program,engine,full}=activePlan(state,seed);
+    const index=engine.whichWeek(engine.planProgress().index);
+    const week=full.get(engine.weekId(index));
+    function complete(i){
+     const target=full.get(engine.weekId(engine.whichWeek(i)));
+     check(target,'Load the week before editing it.');
+     const completed=engine.togglePlanDay(i).run.completed;
+     const updated={...target,completed:{...target.completed,[engine.dayId(i)]:completed[engine.dayId(i)]}};
+     return {action:'edit',runId:run.runId,weeks:[updated]};
+    }
+    return {week,days:engine.weekDays(index),engine,recipes:program.run.catalog.recipes,complete,position:index};
+   }
    const model=Programs.createPrograms({...seed,reviewed:run.recipes});
    const view=model.fromArchive(data.household_id,data.household,{...run.meta,templateWeeks:run.weeks.length},run.weeks,true);
    const engine=Engine.createProgramEngine(view);
@@ -627,6 +650,6 @@
    return true;
   }
  }
- const api={createClient,transport,Session,network,denied};
+ const api={createClient,transport,Session,network,denied,activePlan};
  if(node)module.exports=api;else root.BankProgramClient=api;
 })(globalThis);

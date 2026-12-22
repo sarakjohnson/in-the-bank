@@ -658,3 +658,17 @@ test('a pending change from another tab during a distant move invalidates the pi
  assert.equal(a.view.run.weeks.length,2);
  assert.equal(a.recovery().records.length,1);
 });
+
+test('the current-week reader and all five views use global day IDs with noncontiguous detail rows',()=>{
+ const {state,run}=indexedProgram();
+ state.run.weeks.unshift(run.weeks[0]);
+ model.validateWindow(state,identity);
+ const current=model.current(state),p=planner(state,{recipes,dinners});
+ assert.equal(current.engine.totalDays,33);
+ assert.deepEqual(current.engine.planProgress(),p.engine.planProgress());
+ assert.equal(current.week.id,run.weeks[4].id);
+ assert.deepEqual(current.days,[26,27,28,29,30,31,32]);
+ assert.equal(current.complete(26).weeks[0].completed[p.engine.dayId(26)],true);
+ assert.equal(current.complete(0).weeks[0].completed[p.engine.dayId(0)],false);
+ assert.throws(()=>current.complete(10),/Load the week/);
+});

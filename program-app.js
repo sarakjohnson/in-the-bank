@@ -8,8 +8,7 @@
   a.download='in-the-bank-'+name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
  }
  const node=typeof module!=='undefined'&&module.exports;
- const Engine=node?require('./engine.js'):root.BankEngine;
- const Programs=node?require('./programs.js'):root.BankPrograms;
+ const Client=node?require('./program-client.js'):root.BankProgramClient;
  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
  const clone=structuredClone;
  const sharedFields=['purchased','prep','manual','shopping'];
@@ -26,11 +25,7 @@
     commands:state=>same(state,data.household)?[]:[['household',{action:'original',snapshot:state}]]};
   }
   if(!outline)return null;
-  const full=new Map(run.weeks.map(w=>[w.id,w]));
-  const rows=outline.map(w=>full.get(w.id)||w);
-  const program=Programs.createPrograms({...seed,reviewed:run.recipes})
-   .fromArchive(data.household_id,data.household,run.meta,rows);
-  const engine=Engine.createProgramEngine(program);
+  const {program,engine,full,rows}=Client.activePlan(view,seed);
   const defs=program.run.weeks.flatMap(w=>w.days.map(d=>d.definition));
   const state=clone(data.household);
   for(const k of dayFields)state[k]=clone(program.run[k]);

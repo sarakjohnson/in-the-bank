@@ -416,10 +416,12 @@
    if(before.run.weeks.some(w=>w.id===id))return;
    check(before.outline.some(w=>w.id===id));
    try{
-    const requested=[...this.requested(),...before.run.weeks.map(w=>w.id),id];
+    const requested=[...this.requested(),id];
+    const reviewed=JSON.stringify(this.reviewed);
     const next=await this.api.load(before.data,requested);
     this.guard();
-    check(before===this.state&&equal(next.data,before.data)&&next.run?.weeks.some(w=>w.id===id),
+    check(before===this.state&&equal(next.data,before.data)&&next.run?.weeks.some(w=>w.id===id)&&
+     reviewed===JSON.stringify(this.records()),
      'The plan changed. Sync and select the week again.');
     this.install(next);
    }catch(e){
@@ -540,8 +542,13 @@
     this.guard();
     const data=await this.api.bootstrap();
     this.guard();
-    if((this.state.run&&!this.state.outline)||streams.some(k=>data[k+'_revision']!==this.state.data[k+'_revision'])||
-     data.household.activeRunId!==this.state.data.household.activeRunId)this.install(await this.api.load(data,this.requested()));
+    // A second tab may have queued an edit outside this tab's window
+    // without changing either server revision. Read its week before review.
+    const wanted=this.requested();
+    const missing=this.state.outline&&wanted.some(id=>this.state.outline.some(w=>w.id===id)&&
+     !this.state.run.weeks.some(w=>w.id===id));
+    if(missing||(this.state.run&&!this.state.outline)||streams.some(k=>data[k+'_revision']!==this.state.data[k+'_revision'])||
+     data.household.activeRunId!==this.state.data.household.activeRunId)this.install(await this.api.load(data,wanted));
     this.review();delete this.errors.network;
     for(const kind of streams){
      if(this.conflicts[kind])continue;

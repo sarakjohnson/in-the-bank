@@ -49,7 +49,10 @@ async function register(browser, recover, prefix='itb-') {
   await page.locator('#auth-result').waitFor();
   phase('Confirm signup through the isolated inbox');
   await page.goto(await mailLink(email,'signup'));
-  await page.locator('#nav button').first().waitFor();
+  // The program fixture starts without an active run. Its recovery screen
+  // has no meal tabs until a validated household backup has been restored.
+  if(prefix==='itb-program-')await page.getByText('No active program',{exact:true}).waitFor();
+  else await page.locator('#nav button').first().waitFor();
   const id = await page.evaluate(() => BankCloud.identity.userId);
   if (recover) {
     phase('Recover the account and change its password');

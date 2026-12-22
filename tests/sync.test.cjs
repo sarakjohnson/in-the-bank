@@ -623,3 +623,38 @@ test('settings, prep and shopping keep run IDs and validated payloads across off
   assert.throws(()=>reopened.queue('household',invalid));
  }
 });
+
+test('an idle tab fetches a pending distant week even when neither server revision advanced',async()=>{
+ const {api,open,f,writes}=scenario();
+ const {state,run}=indexedProgram();
+ f.state=state;
+ api.load=async(_,ids=[])=>{
+  const fresh=clone(state);
+  if(ids.includes(run.weeks[0].id))fresh.run.weeks.unshift(clone(run.weeks[0]));
+  return fresh;
+ };
+ api.write=async op=>{writes.push(op);throw Error('NetworkError')};
+ const editor=await open(),idle=await open();
+ const first=run.weeks[0];
+ await editor.include(first.id);
+ const op=editor.queue('household',{action:'edit',runId:run.runId,weeks:[{...first,manual:['Distant edit']}]});
+ await idle.sync();
+ assert.deepEqual(idle.conflicts,{});
+ assert.equal(writes[0].requestId,op);
+ assert.deepEqual(idle.view.run.weeks[0].manual,['Distant edit']);
+ const cached=await open(true);
+ assert.deepEqual(cached.view.run.weeks[0].manual,['Distant edit']);
+ assert.equal(cached.pending.household[0].requestId,op);
+});
+test('a pending change from another tab during a distant move invalidates the picker read',async()=>{
+ const {api,open,f}=scenario(),{state,run}=indexedProgram();
+ f.state=state;
+ const a=await open(),b=await open();
+ api.load=async()=>{
+  b.queue('household',f.shared);
+  const next=clone(state);next.run.weeks.unshift(clone(run.weeks[0]));return next;
+ };
+ await assert.rejects(a.include(run.weeks[0].id),/plan changed/);
+ assert.equal(a.view.run.weeks.length,2);
+ assert.equal(a.recovery().records.length,1);
+});

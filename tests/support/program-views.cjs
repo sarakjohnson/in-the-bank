@@ -99,10 +99,15 @@ module.exports=async function programViews(browser,port,signIn,name){
     await p.locator('[data-a=complete]').press('Enter');await idle();await header(1);
    }else{
     await partner(27);
-    await nav('plan');await jump(0);
+    await nav('plan');
+    await p.locator('.day[data-i="28"]').tap();
+    assert.equal(await p.locator('[data-a=complete]').isDisabled(),true);
+    assert.equal(await p.locator('.day.selected').getAttribute('data-i'),'28');
+    assert.equal(await p.locator('#app b').filter({hasText:'Not markup'}).count(),0);
+    await jump(0);
     await p.locator('.day[data-i="2"]').tap();
     await header(27);
-    assert.equal(await p.locator('[data-a=complete]').isDisabled(),true);
+    assert.equal(await p.locator('[data-a=complete]').innerText(),'Reopen Day 3');
     await nav('shop');await partner(28);
     await header(28);
     assert.equal(await p.locator('.week .sub').innerText(),'Days 1–8');

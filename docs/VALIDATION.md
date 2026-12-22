@@ -191,6 +191,12 @@ Follow the release review in [AGENTS.md](../AGENTS.md) before promotion. Record 
 ### Spec 005
 
 - Run `npm test` for the legacy draft matrix, request replay, mixed versions, concurrent edits, changed run IDs, cache validation, quota failures, paged backup reads and restore confirmation.
-- Run `npm run test:browser` for the upgraded current-week client, cached worker rotation, shared and private offline recovery, backup cancellation and revoked access in Chromium and WebKit.
+- Run `npm run test:browser` for the upgraded program client, cached worker rotation, shared and private offline recovery, backup cancellation and revoked access in Chromium and WebKit.
 - Run `bash scripts/test-program-storage.sh` for PostgreSQL 17. The browser fixture generates a 33-day household and an archive. The SQL transaction tests malformed input, stale revisions, repeat delivery, immutable history and private isolation.
 - Run `npm run test:staging` in the disposable stack for the signed-in browser restore. The temporary project alone gets a test signup fixture for an already-upgraded, empty household. Both upgrade guards stay enabled. The hosted job runs only the original synthetic household flow. Never install the signup fixture on staging or production.
+
+### Spec 006
+
+- Run `npm test` for sparse week reads, malformed indexes, independent shared and private commands, offline settings, a second tab with a different cached week and an edit arriving during a picker request.
+- Run `npm run test:browser` for [the program view matrix](../tests/support/program-views.cjs). Use Chromium and WebKit at 320px and 390px under both URL paths. The fixtures cover a single day and a 33-day program with 8, 7, 7, 4, 5 and 2 days. Check all five tabs, preview, keyboard focus, touch, partner advancement, Day 27 completion and reopening, cross-week swaps and final review.
+- Run the disposable `npm run test:staging` with the real SDK, a fresh empty program fixture and both upgrade guards enabled. Restore the 33-day household, browse an earlier week, bank Day 27, reload and restore shared data without erasing the private week. The hosted test remains on legacy records.

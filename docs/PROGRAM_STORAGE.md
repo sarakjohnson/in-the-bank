@@ -35,6 +35,14 @@ Use the existing authenticated bootstrap with a legacy initial household. Read t
 
 The validator context names `householdId`, `runId` and, for a personal week, its validated shared `week`. A week has 1–8 days. IDs are scoped by household and run as in spec 002. Local ID segments use up to 96 ASCII letters, digits, underscores or hyphens and begin with a letter or digit. Titles and themes allow 120 UTF-16 code units. Records are capped at 1 MiB of PostgreSQL JSONB text. Long runs add rows. They never enlarge an array on the household header.
 
+## Week navigation and offline use
+
+Spec 006 adds no database fields or migration. The authenticated reader pages through the active run’s week IDs, day definitions, overrides and completion flags. This index supplies global day numbers, meal previews and cross-week lunch calculations. The signed-in user’s bank flags are read separately, including their original painting when available. The index scales with the menu. It excludes grocery and prep details, journal text and archived meal plans.
+
+Load full rows for the current week and its immediate neighbors, visible weeks and weeks referenced by pending edits. Before opening a distant week or swapping with one, fetch and validate the complete destination and check both header revisions again. Never save an index entry as a week. Cross-week swaps send both complete records in one `edit`. Portions, ratings and pantry changes use the existing `settings` command. Private check-ins and tiles use `private-save` with the signed-in user’s own week. Household restore still excludes all private records.
+
+An offline session can edit fully cached weeks. Opening another week requires a connection. A device with only an older 005 window keeps its recovery options and needs a successful refresh to build the index. The client reads the original queue keys and revalidates pending operations, including weeks edited in another tab. If a picker or week request goes stale, sync before retrying. Keep any device recovery export private.
+
 ## Atomic commands
 
 Once upgrades are enabled, call `itb_program_write(household, expected_revision, request_id, command)` as an authenticated member. Supply the **header** revision for the affected stream. A successful command returns the next revision. Refresh the header and changed rows. Per-run and per-week revisions help detect out-of-date reads. A single household revision covers swaps across multiple weeks.

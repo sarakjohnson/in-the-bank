@@ -111,11 +111,11 @@ References: [Supabase publishable keys](https://supabase.com/docs/guides/getting
 
 ## Program sync and recovery
 
-The [Spec 005 client](../specs/005-program-sync/README.md) routes original records through the 26-day app. Upgraded household or private headers use a current-week compatibility view. The app never initiates a conversion. The [storage contract](PROGRAM_STORAGE.md) covers the separate migration order and the limits of same-household restore.
+The [program client](../program-client.js) keeps original households on their existing 26-day contract. [Spec 006](../specs/006-dynamic-plan-views/README.md) gives active programs the same five tabs with run-specific week and day controls. When only one header has upgraded, shared changes use the household’s current format and the private history remains unlinked and exportable. The app never initiates a conversion. The [storage contract](PROGRAM_STORAGE.md) covers the separate migration order and the limits of same-household restore.
 
 The new queue records the exact command, request UUID, account, household, original run and expected revision before sending. Shared and private changes retry independently. A failed response keeps the operation for retry with its original ID. Concurrent edits, changed program IDs and pending copies from earlier app versions remain on the device for review. The app never assigns a previous journal to a new plan by date alone.
 
-In **Backups**, export the device recovery copy before choosing **Load server version**. Keep this export private. It can contain personal records and competing drafts. Loading the server copy checks for new edits before removing the reviewed copies. A full household backup is separately validated and cannot contain check-ins. Export private progress separately.
+For an active program, open **Settings → Backups, sync & sign out**. An account with no active program opens directly in recovery. Export the device recovery copy before choosing **Load server version**. Keep this export private. It can contain personal records and competing drafts. Loading the server copy checks for new edits before removing the reviewed copies. A full household backup is separately validated and cannot contain check-ins. Export private progress separately.
 
 Only a network failure with an unexpired signed-in session allows cached startup. An access denial invalidates the offline identity and locks the view. Signing out, denial or expiry leaves pending data scoped to the original account. Browser storage remains unencrypted. If a save fails, keep the page open and export before closing it.
 

@@ -44,7 +44,10 @@ globalThis.Supabase={createClient(){
     if(command.action==='edit'){
      for(const w of command.weeks)run.weeks[run.weeks.findIndex(x=>x.id===w.id)]=w;
      write('fixture:program',file);
-    }else if(command.action==='private-save')write('fixture:personal',[{run_id:run.runId,week_id:command.week.id,data:command.week,revision:1}]);
+    }else if(command.action==='private-save'){
+     const rows=(read('fixture:personal')||[]).filter(w=>w.user_id!==uid()||w.week_id!==command.week.id);
+     write('fixture:personal',[...rows,{run_id:run.runId,user_id:uid(),week_id:command.week.id,data:command.week,revision:1}]);
+    }else if(command.action==='settings')snapshot.data=command.household;
     else return {error:{message:'Unexpected command'}};
     write('fixture:program-writes',[...(read('fixture:program-writes')||[]),command.action]);
     snapshot.revision++;write(key(kind),snapshot);return {data:snapshot.revision};
@@ -56,14 +59,14 @@ globalThis.Supabase={createClient(){
     const file=read('fixture:program');
     let rows=table==='itb_program_runs'?file.runs.map(r=>({household_id:home,run_id:r.runId,revision:r.revision,
      meta:r.meta,week_count:r.weekCount,archived_household:r.archive})):
-     table==='itb_program_weeks'?file.runs.flatMap(r=>r.weeks.map((data,position)=>({household_id:home,run_id:r.runId,position,data,
+     table==='itb_program_weeks'?file.runs.flatMap(r=>r.weeks.map((data,position)=>({household_id:home,run_id:r.runId,position,data,week_id:data.id,
       is_open:data.days.some(d=>!data.completed[r.runId+'/day/'+d.id])}))):
-     table==='itb_private_weeks'?(read('fixture:personal')||[]).map(w=>({...w,user_id:uid()})):[];
+     table==='itb_private_weeks'?(read('fixture:personal')||[]):[];
     let columns,one=false;
     const query={select(c){columns=c.split(',');return query},order(){return query},
      eq(k,v){rows=rows.filter(r=>r[k]===v);return query},in(k,v){rows=rows.filter(r=>v.includes(r[k]));return query},
      single(){one=true;return query},range(i,j){rows=rows.slice(i,j+1);return query},limit(n){rows=rows.slice(0,n);return query},
-     then(ok){const list=rows.map(r=>Object.fromEntries(columns.map(k=>[k,r[k]])));ok({data:one?list[0]:list})}};
+     then(ok){const list=rows.map(r=>Object.fromEntries(columns.map(k=>{const [alias,path]=k.split(':data->');return [alias,path?r.data[path]:r[alias]]})));ok({data:one?list[0]:list})}};
     return query;
    }
    if(table==='itb_recipe_content')return {select(){return {async eq(){
@@ -197,12 +200,12 @@ const signIn=async page=>{await page.locator('#auth-email').fill('synthetic@exam
        }));
       },{file,state,home,userId});
       await signIn(p);
-      await p.getByText('Week 5 of 5',{exact:true}).waitFor();
+      await p.locator('#program-day').filter({hasText:'Day 27 / 33'}).waitFor();
       await p.waitForFunction(()=>!!navigator.serviceWorker.controller&&!BankCloud.store.running);
       assert.equal(await p.evaluate(()=>BankCloud.store.view.run.weeks.length),2);
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await p.locator('#app-status').filter({hasText:'legacy/'}).waitFor();
-      await p.locator('#settings').click();
+      await p.locator('#settings').click();await p.locator('[data-a=backups]').click();
       await p.getByText('Export device recovery copy',{exact:true}).waitFor();
       p.once('dialog',d=>d.accept());
       await p.getByText('Load server version',{exact:true}).click();
@@ -218,20 +221,25 @@ const signIn=async page=>{await page.locator('#auth-email').fill('synthetic@exam
       await upload({...file,journal:{}});
       await p.locator('#app-status').filter({hasText:'complete household backup'}).waitFor();
       assert.equal(await p.evaluate(()=>localStorage.getItem('fixture:program-writes')),null);
-      await p.getByText('This week',{exact:true}).click();
+      await p.getByRole('button',{name:'Close',exact:true}).click();
       await p.evaluate(()=>localStorage.setItem('fixture:offline','yes'));
-      await p.getByText('Complete day',{exact:true}).click();
-      await p.getByText('Bank this day privately',{exact:true}).first().click();
+      await p.locator('[data-a=complete][data-i="26"]').click();
       await p.waitForFunction(()=>BankCloud.store.pending.household.length===1&&BankCloud.store.pending.wellness.length===1);
       workerSuffix='-window-after';
       await p.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
       await Promise.all([p.waitForEvent('load'),p.locator('[data-a="swupdate"]').click()]);
-      await p.getByText('Reopen day',{exact:true}).first().waitFor();
-      await p.getByText('Remove from my bank',{exact:true}).first().waitFor();
+      await p.locator('#program-day').filter({hasText:'Day 28 / 33'}).waitFor();
+      await p.locator('#nav [data-v=plan]').click();
+      await p.locator('.day[data-i="26"]').click();
+      await p.getByRole('button',{name:'Reopen Day 27'}).waitFor();
+      await p.locator('#nav [data-v=progress]').click();
+      await p.getByText('Remove from my bank',{exact:true}).waitFor();
       await p.evaluate(()=>{localStorage.removeItem('fixture:offline');return BankCloud.retry()});
       await p.waitForFunction(()=>!BankCloud.store.hasPending());
       assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('fixture:program-writes'))),['edit','private-save']);
-      await p.reload();await p.getByText('Remove from my bank',{exact:true}).first().waitFor();
+      await p.reload();await p.locator('#nav [data-v=progress]').click();
+      await p.locator('#journalDate').selectOption('26');
+      await p.getByText('Remove from my bank',{exact:true}).waitFor();
       await p.evaluate(()=>{localStorage.setItem('fixture:deny','yes');return BankCloud.retry()});
       await p.locator('#auth-message').filter({hasText:'access changed or expired'}).waitFor();
       assert.equal(await p.locator('#nav button').count(),0);
@@ -240,6 +248,9 @@ const signIn=async page=>{await page.locator('#auth-email').fill('synthetic@exam
       await p.locator('#auth-message').filter({hasText:'Connect to load'}).waitFor();
       assert.deepEqual(errors,[]);
      }finally{workerSuffix='';await c.close()}
+    });
+    await check(name+': dynamic program navigation, touch, keyboard and partner updates',async()=>{
+     await require('./support/program-views.cjs')(browser,port,signIn,name);
     });
     await check(name+': an idle tab and a worker update preserve offline portions and a private check-in',async()=>{
      workerSuffix='-before-drafts';

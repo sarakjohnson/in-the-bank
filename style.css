@@ -188,3 +188,19 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background-ima
 .bank-confetti{position:fixed;inset:0;z-index:40;overflow:hidden;pointer-events:none;contain:strict}
 .bank-confetti i{position:absolute;top:0;display:block;width:8px;height:12px}
 @media(max-width:360px){.checkin-metric{padding:14px 12px}.metric-heading{gap:7px;flex-wrap:wrap}.metric-heading label{font-size:13px;min-width:72px}.metric-heading output{font-size:11px}.clear-metric{font-size:10px;min-width:44px}.shopping-states button{font-size:12px}.daily-checkin{padding:20px 16px}.note-pills{gap:6px}.note-pills button{padding:10px 12px}.metric-icon{width:32px;height:32px}}
+
+/* Native week picker keeps the arrows and a single, visible focus target. */
+.week{grid-template-columns:44px minmax(0,1fr) 44px}
+.week-jump{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:44px;gap:6px;padding:0 12px;max-width:100%;border-radius:22px;background:var(--paper)}
+.week-jump select{position:absolute;inset:0;opacity:0;width:100%;height:100%;min-height:44px;padding:0;margin:0}
+.week-jump:focus-within{outline:3px solid var(--ink);outline-offset:2px}
+.week-jump strong,.hero .small,.hero strong,.today-heading,.card,.program-day{overflow-wrap:anywhere}
+.hero .row>*,.header-actions,.week>div,.meal>*:not(button){min-width:0}
+.header-actions .program-day{display:block;white-space:normal;text-align:center}
+.signed-out .program-day,.program-day:empty{display:none}
+@media(max-width:360px){
+ .brand h1{font-size:18px}
+ .brand{gap:6px}
+ .header-actions .program-day{font-size:10px;padding:6px 8px}
+ .days{grid-template-columns:repeat(auto-fit,minmax(56px,1fr))!important}
+}

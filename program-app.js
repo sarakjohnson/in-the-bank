@@ -1,4 +1,4 @@
-/* Compatibility view for upgraded data. Full plan navigation belongs to 006. */
+/* Translate validated program records for the shared phone UI. Keep backups separate. */
 (function(root){
  'use strict';
  const el=id=>document.getElementById(id);
@@ -7,12 +7,95 @@
   a.href=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));
   a.download='in-the-bank-'+name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
  }
+ const node=typeof module!=='undefined'&&module.exports;
+ const Engine=node?require('./engine.js'):root.BankEngine;
+ const Programs=node?require('./programs.js'):root.BankPrograms;
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const clone=structuredClone;
+ const sharedFields=['purchased','prep','manual','shopping'];
+ const dayFields=['meals','variations','completed'];
+ const settings=['breakfast','dinner','lunch','pantry','ratings'];
+
+ // Indexes are presentation only. Only a fully read week can be written back.
+ function planner(view,seed){
+  const {data,run,outline,personal}=view;
+  const linked=!!run&&data.wellness.version===2;
+  if(!run){
+   if(data.household.version===4)return null;
+   return {state:clone(data.household),priv:{bank:{},journal:{}},linked:false,
+    commands:state=>same(state,data.household)?[]:[['household',{action:'original',snapshot:state}]]};
+  }
+  if(!outline)return null;
+  const full=new Map(run.weeks.map(w=>[w.id,w]));
+  const rows=outline.map(w=>full.get(w.id)||w);
+  const program=Programs.createPrograms({...seed,reviewed:run.recipes})
+   .fromArchive(data.household_id,data.household,run.meta,rows);
+  const engine=Engine.createProgramEngine(program);
+  const defs=program.run.weeks.flatMap(w=>w.days.map(d=>d.definition));
+  const state=clone(data.household);
+  for(const k of dayFields)state[k]=clone(program.run[k]);
+  for(const k of sharedFields)state[k]=Object.fromEntries(rows.flatMap((row,i)=>full.has(row.id)?[[i,clone(row[k])]]:[]));
+  const priv={bank:clone(view.bank),journal:{}};
+  for(const p of personal){
+   Object.assign(priv.bank,p.bank);
+   Object.assign(priv.journal,clone(p.journal));
+  }
+  const baseline=clone(priv);
+  function commands(next,privateData){
+   const household=clone(data.household),edits=[],changes=[];
+   for(const k of settings)household[k]=next[k];
+   if(!same(household,data.household))changes.push(['household',{action:'settings',household}]);
+   rows.forEach((row,w)=>{
+    const ids=engine.weekDays(w).map(engine.dayId);
+    const pick=map=>Object.fromEntries(ids.filter(k=>Object.hasOwn(map,k)).map(k=>[k,map[k]]));
+    const changed=dayFields.some(k=>ids.some(id=>!same(next[k][id],row[k][id])))||
+     sharedFields.some(k=>!same(next[k][w],row[k]));
+    const personalChanged=ids.some(id=>!same(privateData.bank[id],baseline.bank[id])||!same(privateData.journal[id],baseline.journal[id]));
+    if((changed||personalChanged)&&!full.has(row.id))throw Error('Open that week online before editing it.');
+    if(changed){
+     const edit={...row};
+     for(const k of dayFields)edit[k]=pick(next[k]);
+     for(const k of sharedFields)edit[k]=next[k][w];
+     edits.push(edit);
+    }
+    if(personalChanged){
+     if(!linked)throw Error('Private progress is not linked to this plan.');
+     const week={version:2,id:row.id,bank:pick(privateData.bank),journal:pick(privateData.journal)};
+     changes.push(['wellness',{action:'private-save',runId:run.runId,week}]);
+    }
+   });
+   if(edits.length)changes.unshift(['household',{action:'edit',runId:run.runId,weeks:edits}]);
+   return changes;
+  }
+  return {state,priv,commands,engine,linked,defs,recipes:program.run.catalog.recipes,
+   title:run.meta.title,runId:run.runId,reset:run.meta.templateId==='reset-26',
+   loaded:w=>full.has(engine.weekId(w))};
+ }
  function mount(store,client){
-  const app=el('app'),nav=el('nav'),settings=el('settings');
-  let screen='week',notice='';
+  const nav=el('nav'),settingsButton=el('settings');
+  let app=el('app'),notice='',syncTimer,writing=false;
   document.body.classList.remove('signed-out');
-  settings.disabled=false;
-  nav.replaceChildren();
+  settingsButton.disabled=false;
+  function messages(){
+   const list=[...Object.values(store.conflicts),...Object.values(store.errors),notice].filter(Boolean);
+   if(store.hasPending()&&!list.length)list.push('Changes pending on this device.');
+   return [...new Set(list)];
+  }
+  function refresh(){
+   if(store.closed)return;
+   BankShell.setMessages(messages());
+   if(app===el('modal')){
+    app.replaceChildren();
+    button(app,'Close',()=>app.close(),'ghost');
+    backups();
+   }else{
+    app.replaceChildren();
+    const card=element(app,'section','','card');
+    element(card,'h2',store.view.run?'Connect to refresh your plan':'No active program');
+    element(card,'p','Your previous programs and device edits are saved.','sub');
+    backups();
+   }
+  }
   function element(parent,tag,text,style=''){
    const node=document.createElement(tag);node.textContent=text;node.className=style;
    parent.append(node);return node;
@@ -21,56 +104,14 @@
    return async()=>{
     try{store.guard();notice='';await fn()}
     catch(e){notice=e.message}
-    if(!store.closed)render();
+    if(!store.closed){
+     if(!app.open&&app===el('modal')){bridge.change?.();return}
+     refresh();
+    }
    };
   }
   function button(parent,text,fn,style='full ghost spaced'){
    const b=element(parent,'button',text,style);b.onclick=act(fn);return b;
-  }
-  function go(next){screen=next;render();app.focus()}
-  button(nav,'This week',()=>go('week'),'');
-  button(nav,'Backups',()=>go('backup'),'');
-  settings.onclick=act(()=>go('backup'));
-  document.querySelector('.brand').onclick=act(()=>go('week'));
-  function week(){
-   const state=store.view,{data,run}=state;
-   const current=store.model.current(state);
-   if(!current){
-    const card=element(app,'section','','card');
-    element(card,'h2','No active program');
-    element(card,'p','Your previous programs are saved.','sub');
-    button(card,'Open backups',()=>go('backup'));
-    return;
-   }
-   const {engine,days,week,recipes,complete,position}=current;
-   const next=days.find(i=>!week.completed[engine.dayId(i)]);
-   const intro=element(app,'section','','card dinner-feature');
-   element(intro,'div','Week '+(position+1)+' of '+(run?.weekCount??4),'eyebrow');
-   element(intro,'h2',run?.meta.title??'26-day reset','feature-title');
-   const runId=run?.runId;
-   if(!runId||data.wellness.version!==2)element(intro,'p','Personal history is preserved separately until both records are linked.','sub');
-   const saved=state.personal.find(w=>w.id===week.id)||{id:week.id,version:2,bank:{},journal:{}};
-   for(const i of days){
-    const id=engine.dayId(i),card=element(app,'section','','card');
-    element(card,'h3',engine.theme(i)||'Day '+(days.indexOf(i)+1));
-    for(const type of ['breakfast','lunch','dinner']){
-     const key=engine.meal(i,type);
-     element(card,'p',type[0].toUpperCase()+type.slice(1)+' · '+(key==='leftover'?'Leftovers':recipes[key].name),'sub');
-    }
-    if(i===next||week.completed[id]){
-     button(card,week.completed[id]?'Reopen day':'Complete day',async()=>{
-      store.queue('household',complete(i));
-      await store.sync();
-     },i===next?'full spaced':'full ghost spaced');
-    }
-    if(runId&&data.wellness.version===2){
-     button(card,saved.bank[id]?'Remove from my bank':'Bank this day privately',async()=>{
-      const personal=structuredClone(saved);personal.bank[id]=!personal.bank[id];
-      store.queue('wellness',{action:'private-save',runId,week:personal});
-      await store.sync();
-     });
-    }
-   }
   }
   function backups(){
    const {data}=store.view;
@@ -111,19 +152,41 @@
     location.reload();
    });
   }
-  function render(){
-   if(store.closed)return;
-   const messages=[...Object.values(store.conflicts),...Object.values(store.errors),notice].filter(Boolean);
-   if(store.hasPending()&&!messages.length)messages.push('Changes pending on this device.');
-   BankShell.setMessages([...new Set(messages)]);
-   const focus=document.activeElement;
-   const prior=[...app.querySelectorAll('button')].indexOf(focus);
-   app.replaceChildren();
-   if(screen==='week')week();else backups();
-   if(prior>=0)app.querySelectorAll('button')[prior]?.focus({preventScroll:true});
+  function available(){
+   return store.view.data.household.version!==4||!!store.view.outline;
   }
-  store.onChange=render;
-  render();
+  const bridge={
+   read:()=>planner(store.view,{recipes:RECIPES,dinners:DINNERS}),messages,
+   backups(){
+    app=el('modal');app.className='';app.setAttribute('aria-label','Backups');
+    refresh();app.showModal();app.scrollTop=0;
+   },
+   save(model,state,priv){
+    writing=true;
+    try{
+     store.guard();
+     for(const [kind,command] of model.commands(state,priv))store.queue(kind,command);
+    }finally{
+     writing=false;
+     clearTimeout(syncTimer);
+     syncTimer=setTimeout(()=>store.sync(),350);
+    }
+   }
+  };
+  if(!available()){
+   settingsButton.onclick=refresh;
+   nav.replaceChildren();
+   store.onChange=()=>{if(available())location.reload();else refresh()};
+   refresh();return false;
+  }
+  root.BankCloud.program=bridge;
+  store.onChange=()=>{
+   if(writing||store.closed)return;
+   if(!available()){location.reload();return}
+   bridge.change?.();
+  };
+  return true;
  }
- root.BankProgramApp={mount};
+ const api={mount,planner};
+ if(node)module.exports=api;else root.BankProgramApp=api;
 })(globalThis);

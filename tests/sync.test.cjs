@@ -549,3 +549,77 @@ test('a changed revision during backup starts a fresh read and malformed remote 
  file.runs[0].weeks[0].private={};
  await assert.rejects(api.backup(),/Invalid archived week/);
 });
+
+const {planner}=require('../program-app.js');
+function indexedProgram(){
+ const {file,state,personal}=programFixture();
+ const run=file.runs[1];
+ state.outline=run.weeks.map(({id,days,meals,variations,completed})=>clone({id,days,meals,variations,completed}));
+ state.original={};state.bank={};
+ return {state,run,personal};
+}
+test('program overview uses real boundaries while unloaded weeks cannot be overwritten',()=>{
+ const {state,run}=indexedProgram();
+ model.validateWindow(state,identity);
+ const p=planner(state,{recipes,dinners});
+ assert.deepEqual(p.engine.planProgress(),{index:26,complete:false,completed:26});
+ assert.equal(p.engine.whichWeek(26),4);
+ assert.equal(p.engine.servings(25,'dinner'),3);
+ assert.equal(p.engine.meal(26,'lunch'),'leftover');
+ assert.equal(p.loaded(0),false);
+ assert.deepEqual(p.commands(p.state,p.priv),[]);
+ const moved=p.engine.moveDinner(0,26).run;
+ assert.throws(()=>p.commands({...p.state,meals:moved.meals,variations:moved.variations},p.priv),/Open that week/);
+ state.run.weeks.unshift(run.weeks[0]);
+ const ready=planner(state,{recipes,dinners});
+ const edits=ready.commands({...ready.state,meals:moved.meals,variations:moved.variations},ready.priv);
+ assert.equal(edits.length,1);
+ assert.deepEqual(edits[0][1].weeks.map(w=>w.id),[run.weeks[0].id,run.weeks[4].id]);
+ model.checkCommand({kind:'household',command:edits[0][1]},state);
+ assert.deepEqual(edits[0][1].weeks[1].manual,['Synthetic item']);
+});
+test('navigation cache rejects mismatched menu, private bank and incomplete details before use',()=>{
+ for(const change of [
+  s=>s.outline.pop(),s=>s.outline[0].extra=true,s=>s.outline[0].days[0].dinner='unknown',
+  s=>s.outline[0].id=s.outline[1].id,s=>s.outline[4].days.reverse(),
+  s=>s.run.weeks.shift(),s=>s.bank.other=true,s=>s.original.unknown=true,
+  s=>s.bank[s.run.runId+'/day/extra0']=true
+ ]){
+  const {state}=indexedProgram();change(state);assert.throws(()=>model.validateWindow(state,identity));
+ }
+});
+test('Day 27 shared completion and private check-in use independent commands and never rewrite history',()=>{
+ const {state,personal}=indexedProgram();
+ const {week}=personal;
+ state.personal.push(week);state.bank=clone(week.bank);
+ model.validateWindow(state,identity);
+ const p=planner(state,{recipes,dinners});
+ const id=p.engine.dayId(26);
+ p.state.completed=p.engine.togglePlanDay(26).run.completed;
+ p.priv.journal[id].Energy='4';
+ const changes=p.commands(p.state,p.priv);
+ assert.deepEqual(changes.map(([kind,c])=>[kind,c.action]),[['household','edit'],['wellness','private-save']]);
+ assert.equal(changes[0][1].weeks.length,1);
+ assert.doesNotMatch(JSON.stringify(changes[0]),/Only me|Energy|journal|bank"/);
+ assert.deepEqual(changes[1][1].week.journal[id],{Notes:'Only me',Energy:'4'});
+ for(const [kind,command] of changes)model.checkCommand({kind,command},state);
+});
+test('settings, prep and shopping keep run IDs and validated payloads across offline restart',async()=>{
+ const {state}=indexedProgram(),{open,f}=scenario();
+ f.state=state;
+ const session=await open();
+ const p=planner(session.view,{recipes,dinners});
+ p.state.dinner=3;
+ p.state.prep[4].veg=true;
+ p.state.shopping[4]=p.engine.setShoppingStatus(4,'done').run.shopping[p.engine.weekId(4)];
+ const changes=p.commands(p.state,p.priv);
+ for(const [kind,command] of changes)session.queue(kind,command);
+ const reopened=await open(true),next=planner(reopened.view,{recipes,dinners});
+ assert.equal(next.state.dinner,3);assert.equal(next.state.prep[4].veg,true);
+ assert.equal(next.engine.shoppingStatus(4).changed,true);
+ assert.deepEqual(reopened.requested(),[p.engine.weekId(4)]);
+ for(const change of [s=>s.dinner=0,s=>s.bank={},s=>s.activeRunId='run/'+home+'/other']){
+  const invalid=clone(changes.find(([,c])=>c.action==='settings')[1]);change(invalid.household);
+  assert.throws(()=>reopened.queue('household',invalid));
+ }
+});

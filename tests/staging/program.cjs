@@ -19,15 +19,21 @@ module.exports=async function program(browser,url,register,phase){
   const file=JSON.parse(JSON.stringify(fixture().file).replaceAll(home,household));
   const idle=()=>page.waitForFunction(()=>!BankCloud.store.running&&!BankCloud.store.hasPending());
   async function restore(backup){
-   await page.locator('#settings').click();
+   const initial=await page.getByText('No active program',{exact:true}).isVisible();
+   if(!initial){
+    await page.locator('#settings').click();
+    await page.locator('[data-a=backups]').click();
+   }
    page.once('dialog',dialog=>dialog.accept());
    await page.locator('#restore-program').setInputFiles({
     name:'program.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))
    });
-   await page.locator('#app-status').filter({hasText:'Household restored.'}).waitFor();
+   if(!initial){
+    await page.locator('#app-status').filter({hasText:'Household restored.'}).waitFor();
+    await page.getByRole('button',{name:'Close',exact:true}).click();
+   }
+   await page.locator('#program-day').filter({hasText:'Day 27 / 33'}).waitFor();
    await idle();
-   await page.getByText('This week',{exact:true}).click();
-   await page.getByText('Week 5 of 5',{exact:true}).waitFor();
   }
   phase('Restore 33 days plus history through the signed-in program RPC');
   await restore(file);
@@ -36,11 +42,17 @@ module.exports=async function program(browser,url,register,phase){
   const active=b=>b.runs.find(r=>r.runId===b.household.activeRunId);
   assert.equal(active(before).weeks.flatMap(w=>w.days).length,33);
   phase('Save a shared completion and private progress, then restore only the shared data');
-  await page.getByText('Complete day',{exact:true}).click();await idle();
-  await page.getByText('Bank this day privately',{exact:true}).first().click();await idle();
-  await page.reload();await page.getByText('Reopen day',{exact:true}).first().waitFor();
+  await page.locator('#nav [data-v=shop]').click();
+  await page.locator('#week-jump').selectOption('0');
+  await page.getByText('Days 1–8',{exact:true}).waitFor();
+  await page.locator('#nav [data-v=today]').click();
+  await page.getByRole('button',{name:'Bank Day 27'}).click();await idle();
+  await page.reload();await page.locator('#program-day').filter({hasText:'Day 28 / 33'}).waitFor();
+  await page.locator('#nav [data-v=plan]').click();
+  await page.locator('.day[data-i="26"]').click();
+  await page.getByRole('button',{name:'Reopen Day 27'}).waitFor();
   await restore(before);
-  await page.reload();await page.getByText('Remove from my bank',{exact:true}).first().waitFor();
+  await page.reload();await page.locator('#nav [data-v=progress]').click();await page.getByText('Remove from my bank',{exact:true}).first().waitFor();
   const after=await page.evaluate(()=>BankCloud.store.backup());
   assert.deepEqual(active(after).weeks,active(before).weeks);
   assert.deepEqual(after.runs.find(r=>r.archive),before.runs.find(r=>r.archive));

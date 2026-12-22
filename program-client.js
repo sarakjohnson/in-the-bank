@@ -64,24 +64,51 @@
   }
   function validateWindow(state,identity){
    const {userId,householdId:home}=identity;
-   check(fields(state,['userId','data','run','position','personal'])&&state.userId===userId);
+   const indexed=Object.hasOwn(state,'outline');
+   check(fields(state,['userId','data','run','position','personal',...(indexed?['outline','bank','original']:[])])&&state.userId===userId);
    const {data,run,position,personal}=state;
    check(fields(data,['household_id','role','household','wellness','household_revision','wellness_revision']));
    header(data,home);
    const rid=data.household.activeRunId;
-   if(!rid){check(run===null&&position===null&&personal.length===0);return}
+   if(!rid){check(!indexed&&run===null&&position===null&&Array.isArray(personal)&&personal.length===0);return}
    const ctx={householdId:home,runId:rid};
    validateRun(run,home,rid);
    check(run.runId===rid&&revision(position)&&position<run.weekCount);
    const start=Math.max(0,position-1);
-   check(run.weeks.length===Math.min(run.weekCount,position+2)-start);
    const model=Programs.createPrograms({...seed,reviewed:run.recipes});
-   const definitions=run.weeks.map((w,i)=>{
-    check(codec.valid('week',w,ctx));
-    if(start+i===0)check(w.meals[rid+'/day/'+w.days[0].id]?.lunch!=='leftover');
+   const details=new Map(run.weeks.map(w=>[w.id,w]));
+   check(details.size===run.weeks.length&&run.weeks.every(w=>codec.valid('week',w,ctx)));
+   // A 005 device may still have just the original three-week window.
+   const menu=indexed?state.outline:run.weeks;
+   check(Array.isArray(menu)&&menu.length===(indexed?run.weekCount:Math.min(run.weekCount,position+2)-start));
+   const definitions=menu.map((w,i)=>{
+    if(indexed){
+     check(fields(w,['id','days','meals','variations','completed'])&&
+      codec.valid('week',{...w,version:1,purchased:{},manual:[],prep:{},shopping:null},ctx));
+     const full=details.get(w.id);
+     if(i>=start&&i<=position+1)check(full);
+     if(full)check(Object.keys(w).every(k=>equal(w[k],full[k])));
+    }
+    if(i===0&&(indexed||start===0))check(w.meals[rid+'/day/'+w.days[0].id]?.lunch!=='leftover');
     return {id:w.id.slice(rid.length+6),days:w.days};
    });
    model.validateWeeks(definitions);
+   if(indexed){
+    const ids=new Set(menu.map(w=>w.id));
+    check(run.weeks.every(w=>ids.has(w.id)));
+    const keys=new Set(menu.flatMap(w=>w.days.map(d=>rid+'/day/'+d.id)));
+    const validBank=(map,allowed)=>map&&typeof map==='object'&&!Array.isArray(map)&&
+     Object.entries(map).every(([k,v])=>allowed.has(k)&&typeof v==='boolean');
+    check(validBank(state.bank,keys)&&validBank(state.original,new Set(Array.from({length:Engine.DAYS},(_,i)=>'legacy/'+home+'/day/d'+(i+1)))));
+    if(data.wellness.version!==2)check(!Object.keys(state.bank).length&&!Object.keys(state.original).length);
+    for(const w of run.weeks){
+     const saved=personal.find(p=>p.id===w.id)?.bank||{};
+     for(const d of w.days){
+      const k=rid+'/day/'+d.id;
+      check(saved[k]===state.bank[k]);
+     }
+    }
+   }
    const seen=new Set();
    check(Array.isArray(personal)&&(data.wellness.version===2||!personal.length));
    for(const value of personal){
@@ -106,6 +133,11 @@
     check(wireSize(c)<=8388608,'This backup exceeds the atomic restore limit. No data was changed.');
     return;
    }
+   if(c.action==='settings'){
+    check(op.kind==='household'&&run&&fields(c,['action','household'])&&
+     c.household?.activeRunId===run.runId&&codec.valid('household',c.household,ctx));
+    return;
+   }
    check(run&&c.runId===run.runId);
    if(op.kind==='household'){
     check(c.action==='edit'&&fields(c,['action','runId','weeks'])&&Array.isArray(c.weeks)&&c.weeks.length>0);
@@ -113,7 +145,7 @@
     for(const w of c.weeks){
      const original=run.weeks.find(x=>x.id===w.id);
      check(original&&!seen.has(w.id)&&codec.valid('week',w,ctx)&&equal(original.days,w.days));
-     if(w.id===run.weeks[0].id&&state.position<=1)check(w.meals[c.runId+'/day/'+w.days[0].id]?.lunch!=='leftover');
+     if(state.outline?w.id===state.outline[0].id:w.id===run.weeks[0].id&&state.position<=1)check(w.meals[c.runId+'/day/'+w.days[0].id]?.lunch!=='leftover');
      seen.add(w.id);
     }
    }else{
@@ -175,9 +207,9 @@
   const runs=()=>table('runs','run_id,meta,revision,week_count,archived_household');
   const weeks=rid=>table('weeks','position,data',rid).order('position');
   const pins=rid=>pages(()=>table('recipes','recipe_id,revision,content',rid).order('recipe_id'));
-  function assemble(row,rows,recipes,offset){
+  function assemble(row,rows,recipes,offset=0){
    const {run_id:runId,revision,meta,week_count:weekCount,archived_household:archive}=row;
-   return {runId,revision,meta,weekCount,archive,recipes,weeks:rows.map((r,i)=>{check(r.position===offset+i);return r.data})};
+   return {runId,revision,meta,weekCount,archive,recipes,weeks:rows.map((r,i)=>{if(offset!==null)check(r.position===offset+i);return r.data})};
   }
   async function verify(data,includePrivate){
    const read=(kind,id,key)=>result(client.from('itb_'+kind+'_state').select('revision').eq(key,id).single());
@@ -193,7 +225,36 @@
    model.header(data,home);
    return data;
   }
-  async function load(initial){
+  // Only meal definitions, overrides and progress span the active run. Full
+  // shopping/prep rows and journals stay in the requested week window.
+  async function overview(rid,linked){
+   const menu=await pages(()=>table('weeks','position,week_id,days:data->days,meals:data->meals,variations:data->variations,completed:data->completed',rid).order('position'));
+   const outline=menu.map(({position,week_id:id,...row},i)=>{check(position===i);return {id,...row}});
+   const bank={},original={};
+   if(linked){
+    const legacy='legacy/'+home;
+    const rows=await pages(()=>client.from('itb_private_weeks').select('run_id,week_id,bank:data->bank')
+     .eq('user_id',userId).in('run_id',[...new Set([rid,legacy])]).order('run_id').order('week_id'));
+    const byId=new Map(outline.map(w=>[w.id,w]));
+    for(const row of rows){
+     check(fields(row,['run_id','week_id','bank'])&&row.bank&&typeof row.bank==='object'&&!Array.isArray(row.bank));
+     if(row.run_id===rid){
+      const week=byId.get(row.week_id);
+      check(week&&Object.keys(row.bank).every(k=>week.days.some(d=>rid+'/day/'+d.id===k)));
+      Object.assign(bank,row.bank);
+     }else{
+      check(row.run_id===legacy&&row.week_id.startsWith(legacy+'/week/'));
+      if(['w1','w2','w3','w4'].some(w=>row.week_id===legacy+'/week/'+w)){
+       for(const [k,v] of Object.entries(row.bank)){
+        check(k.startsWith(legacy+'/day/'));original[k]=v;
+       }
+      }
+     }
+    }
+   }
+   return {outline,bank,original};
+  }
+  async function load(initial,wanted=[]){
    for(let attempt=0;attempt<3;attempt++){
     const data=attempt===0&&initial?initial:await bootstrap();
     model.header(data,home);
@@ -205,17 +266,28 @@
      const pos=open.length?open[0].position:row.week_count-1;
      check(revision(pos)&&pos<row.week_count);
      const start=Math.max(0,pos-1);
-     const records=await result(weeks(rid).range(start,Math.min(pos+1,row.week_count-1)));
-     state.position=pos;
-     state.run=assemble(row,records,await pins(rid),start);
-     if(data.wellness.version===2){
-      const rows=await result(client.from('itb_private_weeks').select('week_id,data').eq('user_id',userId)
-       .eq('run_id',rid).in('week_id',state.run.weeks.map(w=>w.id)));
-      state.personal=rows.map(r=>{check(r.week_id===r.data.id);return r.data});
+     const linked=data.wellness.version===2;
+     Object.assign(state,await overview(rid,linked));
+     check(state.outline.length===row.week_count);
+     const requested=new Set(wanted);
+     const positions=state.outline.flatMap((w,i)=>(i>=start&&i<=pos+1)||requested.has(w.id)?[i]:[]);
+     const records=[];
+     // Bound URL size even after a long offline session with scattered edits.
+     for(let i=0;i<positions.length;i+=12){
+      const batch=positions.slice(i,i+12);
+      const full=await pages(()=>weeks(rid).in('position',batch));
+      check(full.length===batch.length&&full.every((w,n)=>w.position===batch[n]&&w.data.id===state.outline[w.position].id));
+      records.push(...full);
+      if(linked){
+       const rows=await pages(()=>client.from('itb_private_weeks').select('week_id,data').eq('user_id',userId)
+        .eq('run_id',rid).in('week_id',full.map(w=>w.data.id)).order('week_id'));
+       state.personal.push(...rows.map(r=>{check(r.week_id===r.data.id);return r.data}));
+      }
      }
+     state.position=pos;
+     state.run=assemble(row,records,await pins(rid),null);
     }
-    model.validateWindow(state,identity);
-    try{await verify(data,true);return state}catch(e){if(!e.changed||attempt===2)throw e}
+    try{await verify(data,true);model.validateWindow(state,identity);return state}catch(e){if(!e.changed||attempt===2)throw e}
    }
   }
   async function backup(){
@@ -324,6 +396,38 @@
    this.state=clone(state);
    this.review();
   }
+  // Include queued weeks before validating replay, even when a partner has
+  // advanced the pointer or the user closed the tab on a different week.
+  requested(){
+   const ids=new Set(this.visible||[]);
+   for(const {key,raw} of this.records()){
+    if(!key.startsWith(this.prefix+'op:'))continue;
+    try{
+     const {command:c}=JSON.parse(raw);
+     if(c.action==='edit')for(const w of c.weeks)ids.add(w.id);
+     if(c.action==='private-save')ids.add(c.week.id);
+    }catch{} // review() preserves malformed operations for recovery
+   }
+   return [...ids];
+  }
+  async include(id){
+   this.guard();
+   const before=this.state;
+   if(before.run.weeks.some(w=>w.id===id))return;
+   check(before.outline.some(w=>w.id===id));
+   try{
+    const requested=[...this.requested(),...before.run.weeks.map(w=>w.id),id];
+    const next=await this.api.load(before.data,requested);
+    this.guard();
+    check(before===this.state&&equal(next.data,before.data)&&next.run?.weeks.some(w=>w.id===id),
+     'The plan changed. Sync and select the week again.');
+    this.install(next);
+   }catch(e){
+    if(denied(e))this.lock();
+    if(network(e))throw Error('Connect to open a week that is not saved on this device.');
+    throw e;
+   }
+  }
   async start(initial,offline=false){
    try{
     this.guard();
@@ -334,7 +438,7 @@
      check(pointer.key===this.cacheKey(local.data)&&pointer.household===local.data.household_revision&&pointer.wellness===local.data.wellness_revision);
      this.install(local,false);
      this.errors.network='Offline. Your edits will retry when connected.';
-    }else this.install(await this.api.load(initial));
+    }else this.install(await this.api.load(initial,this.requested()));
    }catch(e){if(denied(e))this.lock();throw e}
   }
   records(){
@@ -396,6 +500,8 @@
      if(op.revision<rev)continue;
      if(op.command.action==='original'){
       this.view.data.household=clone(op.command.snapshot);
+     }else if(op.command.action==='settings'){
+      this.view.data.household=clone(op.command.household);
      }else if(op.command.action==='edit'){
       for(const w of op.command.weeks)this.view.run.weeks[this.view.run.weeks.findIndex(x=>x.id===w.id)]=clone(w);
      }else if(op.command.action==='private-save'){
@@ -434,8 +540,8 @@
     this.guard();
     const data=await this.api.bootstrap();
     this.guard();
-    if(streams.some(k=>data[k+'_revision']!==this.state.data[k+'_revision'])||
-     data.household.activeRunId!==this.state.data.household.activeRunId)this.install(await this.api.load(data));
+    if((this.state.run&&!this.state.outline)||streams.some(k=>data[k+'_revision']!==this.state.data[k+'_revision'])||
+     data.household.activeRunId!==this.state.data.household.activeRunId)this.install(await this.api.load(data,this.requested()));
     this.review();delete this.errors.network;
     for(const kind of streams){
      if(this.conflicts[kind])continue;
@@ -446,7 +552,7 @@
        const next=await this.api.write(op);
        this.guard();check(next===op.revision+1);
        // Persist the acknowledged server state before deleting its draft.
-       const refreshed=await this.api.load();
+       const refreshed=await this.api.load(undefined,this.requested());
        check(refreshed.data[kind+'_revision']>=next);
        this.install(refreshed);
        if(this.errors.cache)break;
@@ -470,7 +576,7 @@
    this.running=true;this.resolving=true;
    try{
     this.guard();
-    const fresh=await this.api.load();
+    const fresh=await this.api.load(undefined,this.requested());
     this.guard();this.model.validateWindow(fresh,this.identity);
     check(JSON.stringify(reviewed)===JSON.stringify(this.recovery()),'New edits arrived. Review again.');
     this.install(fresh);

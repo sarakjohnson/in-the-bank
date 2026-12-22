@@ -1,5 +1,5 @@
 ---
-status: planned
+status: in-progress
 created: 2026-12-20
 priority: high
 tags:
@@ -10,9 +10,11 @@ depends_on:
 - '005'
 parent: '001'
 created_at: 2026-12-20T21:19:26.015865Z
-updated_at: 2026-12-20T21:19:26.015865Z
+updated_at: 2026-12-22T19:38:29.391171Z
+transitions:
+- status: in-progress
+  at: 2026-12-22T19:38:29.391171Z
 ---
-
 # Navigate short, long and finished programs on a phone
 
 ## Overview

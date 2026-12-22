@@ -6,7 +6,7 @@
  let client,store,activeUser=null,booting=null,poll=null,loaded=false,recovery=false,expiresAt=0;
  let authMode='signin';
  function showAuth(message=''){
-  document.body.classList.add('signed-out');el('nav').innerHTML='';el('settings').disabled=true;
+  document.body.classList.add('signed-out');el('nav').innerHTML='';el('program-day').textContent='';el('settings').disabled=true;
   if(el('modal').open)el('modal').close();
   BankShell.setMessages([]);
   if(!config?.url||!config?.publishableKey){el('app').innerHTML='<section class="card auth-card"><h2>Sign-in setup required</h2><p role="status">The app stays locked until deployment is configured.</p></section>';return;}
@@ -41,9 +41,12 @@
   finally{delete form.dataset.submitting;form.removeAttribute('aria-busy');controls.forEach(b=>b.disabled=false);}
  }
  function showRecovery(){
-  recovery=true;document.body.classList.add('signed-out');el('nav').innerHTML='';el('settings').disabled=true;
+  recovery=true;document.body.classList.add('signed-out');el('nav').innerHTML='';el('program-day').textContent='';el('settings').disabled=true;
   el('app').innerHTML='<section class="card auth-card"><h2>Choose a new password</h2><form id="recovery-form"><label class="label" for="new-password">New password</label><input id="new-password" type="password" minlength="8" autocomplete="new-password" required><button class="full spaced">Save password</button></form><p class="sub" id="auth-message" role="status"></p></section>';
   el('recovery-form').onsubmit=async event=>{event.preventDefault();const {error}=await client.auth.updateUser({password:el('new-password').value});if(error)message(error.message);else location.replace(location.origin+location.pathname)};
+ }
+ async function loadApp(){
+  if(!loaded){loaded=true;await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='./app.js';script.onload=resolve;script.onerror=()=>reject(Error('The app could not load. Reconnect and reload.'));document.body.append(script)})}
  }
  async function start(session){
   if(recovery||!session?.user)return;
@@ -99,7 +102,8 @@
     await store.start(data,offlineProgram);
     store.guard();
     globalThis.BankCloud={identity,store,retry:()=>store.sync()};
-    BankProgramApp.mount(store,client);loaded=true;
+    if(BankProgramApp.mount(store,client))await loadApp();
+    else loaded=true;
     poll=setInterval(()=>{if(!authorized())store.lock();else if(document.visibilityState==='visible')store.sync()},15000);
     window.addEventListener('online',()=>store.sync());
     if(!offlineProgram&&store.hasPending())store.sync();
@@ -146,7 +150,7 @@
     async signOut(){if(store.hasPending()&&!confirm('Some changes are still stored on this device for your account. Sign out now?'))return;const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;location.reload();}
    };
    document.body.classList.remove('signed-out');el('settings').disabled=false;
-   if(!loaded){loaded=true;await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='./app.js';script.onload=resolve;script.onerror=()=>reject(Error('The app could not load. Reconnect and reload.'));document.body.append(script)})}
+   await loadApp();
    poll=setInterval(async()=>{if(Date.now()>=expiresAt){clearInterval(poll);store.dispose();location.reload();return}if(document.visibilityState==='visible'){await store.flush();await store.pull()}},15000);
    window.addEventListener('online',()=>{store.flush().then(()=>store.pull())});
    store.flush();

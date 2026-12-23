@@ -73,6 +73,43 @@ async function register(browser, recover, prefix='itb-') {
   return {email,password,id};
 }
 
+// Commit one real conditional write but drop its response before the SDK
+// receives it. A retry must verify the existing row, never increment it twice.
+async function lostResponse(page,account,browser) {
+  phase('Drop a committed grocery response and verify the retry');
+  const before = await page.evaluate(()=>BankCloud.store.parts.household.revision);
+  const filter = api+'/rest/v1/itb_household_state*';
+  let committed = false;
+  const intercept = async route=>{
+    if (route.request().method()!=='PATCH' || committed) return route.continue();
+    const response = await route.fetch();
+    const rows = response.ok() ? await response.json() : null;
+    committed = (Array.isArray(rows)?rows[0]:rows)?.revision===before+1;
+    await route.abort('failed');
+  };
+  await page.route(filter,intercept);
+  try {
+    await page.locator('#nav [data-v="shop"]').click();
+    await page.locator('#manualForm input').fill('Synthetic receipt check');
+    await page.locator('#manualForm button').click();
+    await page.waitForFunction(()=>BankCloud.store.errors.household && !BankCloud.store.running);
+  } finally {
+    await page.unroute(filter,intercept);
+  }
+  if (!committed) throw Error('The first write did not commit');
+  await page.evaluate(()=>BankCloud.retry());
+  await page.waitForFunction(()=>!BankCloud.store.running && !BankCloud.store.hasPending());
+  const other = await signIn(browser,url,account);
+  try {
+    const saved = await other.evaluate(revision=>{
+      const part=BankCloud.store.parts.household;
+      return part.revision===revision+1 && part.data.manual[0]?.filter(item=>item==='Synthetic receipt check').length===1;
+    },before);
+    if (!saved) throw Error('Duplicate or missing grocery write');
+    console.log('PASS committed write with missing response and exactly one revision change');
+  } finally { await other.context().close(); }
+}
+
 async function run() {
   const hosted = process.argv.includes('--hosted') ? require('./hosted.cjs') : null;
   const publishableKey = hosted ? process.env.ITB_STAGING_PUBLISHABLE_KEY : process.env.ITB_LOCAL_KEY;
@@ -123,6 +160,7 @@ async function run() {
         phase('Check the restored edits in a fresh Supabase session');
         const fresh = await signIn(browser,url,account);
         await verifySynced(fresh);
+        if (automatic) await lostResponse(fresh,account,browser);
         await fresh.context().close();
         console.log('PASS offline upgrade from deployed shell with the real SDK / '+mode);
       }

@@ -45,12 +45,18 @@ async function reconnect(p,offline,automatic){
   if(!automatic)await p.evaluate(()=>BankCloud.retry());
   await p.waitForFunction(()=>!BankCloud.store.running&&!BankCloud.store.hasPending());
  }catch(error){
-  const flags=await p.evaluate(()=>{
+  const flags=await p.evaluate(async()=>{
    const s=globalThis.BankCloud?.store;
    if(!s)return {locked:true};
    const stream=k=>({pending:s.parts[k].dirty,revision:s.parts[k].revision,
     conflict:!!s.conflicts[k],error:!!s.errors[k],drafts:s.drafts(k).length});
-   return {online:navigator.onLine,running:s.running,multiple:s.multiple,
+   const server={};
+   for(const k of ['household','wellness']){
+    if(!s.conflicts[k])continue;
+    const remote=await s.api.read(k).catch(()=>null);
+    if(remote)server[k]={revision:remote.revision,same:BankState.equal(remote.data,s.parts[k].data)};
+   }
+   return {server,online:navigator.onLine,running:s.running,multiple:s.multiple,
     storageError:!!s.errors.local,household:stream('household'),wellness:stream('wellness')};
   }).catch(()=>({pageUnavailable:true}));
   console.error('Upgrade reconnect state',JSON.stringify({flags,writes}));

@@ -10,13 +10,7 @@
  const positive=n=>revision(n)&&n>0;
  const check=(ok,message='Invalid program records. Keep your device copy and check for an app update.')=>{if(!ok)throw Error(message)};
  const clone=structuredClone;
- // JSONB can reorder object keys. Array order still carries meaning.
- function equal(a,b){
-  if(a===b)return true;
-  if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
-  const names=Object.keys(a);
-  return names.length===Object.keys(b).length&&names.every(k=>Object.hasOwn(b,k)&&equal(a[k],b[k]));
- }
+ const {equal}=node?require('./state.js'):root.BankState;
  const pinFields=['recipe_id','revision','content'];
  const runFields=['runId','revision','meta','archive','weekCount','recipes','weeks'];
  const backupFields=['format','version','householdId','revision','household','runs'];

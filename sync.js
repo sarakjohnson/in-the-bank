@@ -1,10 +1,11 @@
 /* Versioned, account-scoped snapshots. No credentials or household data in public caches. */
 (function(root){
  'use strict';
+ const {equal}=typeof module!=='undefined'&&module.exports?require('./state.js'):root.BankState;
  const clone=value=>JSON.parse(JSON.stringify(value));
  const unique=()=>root.crypto?.randomUUID?.()??Date.now()+'-'+Math.random().toString(36).slice(2);
  const kinds=['household','wellness'];
- const sameEdit=(a,b)=>a.revision===b.revision&&JSON.stringify(a.data)===JSON.stringify(b.data);
+ const sameEdit=(a,b)=>a.revision===b.revision&&equal(a.data,b.data);
  const validRevision=n=>Number.isSafeInteger(n)&&n>=0;
  class Store {
   constructor({api,storage,userId,householdId,initial,validate,onStatus=()=>{},onRemote=()=>{}}){
@@ -197,8 +198,18 @@
       if(rows.some(([key])=>key!==draft)){this.markMultiple(kind,rows);continue}
       if(draft&&this.storage.getItem(draft)===null){this.conflicts[kind]=true;continue}
       const data=JSON.parse(sent);
-      const next=await this.api.write(kind,revision,data);
-      if(next===null){this.conflicts[kind]=true;continue}
+      let next=await this.api.write(kind,revision,data);
+      if(next===null){
+       // A write can commit before the connection drops. Only a fresh,
+       // authorized read of that exact next revision can confirm delivery.
+       const remote=await this.api.read(kind);
+       if(!remote||!validRevision(remote.revision)||!this.validate[kind](remote.data))
+        throw Error('Cannot verify the saved revision.');
+       if(remote.revision!==revision+1||!equal(remote.data,data)){
+        this.conflicts[kind]=true;continue;
+       }
+       next=remote.revision;
+      }
       if(next!==revision+1)throw Error('Invalid server revision');
       part.revision=next;part.dirty=JSON.stringify(part.data)!==sent;delete this.errors[kind];
       if(part.dirty)this.saveDraft(kind);

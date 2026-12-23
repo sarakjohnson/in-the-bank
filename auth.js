@@ -132,7 +132,7 @@
      const response=await client.from(tables[kind]).update({data:value,revision:revision+1})
       .eq(column,id).eq('revision',revision).select('revision').maybeSingle();
      const saved=validateResult(response);
-     if(!saved)await api.read(kind); // Detect a revoked household or a format change even with dirty drafts.
+     // A missed revision is checked against an authorized read by Store.flush.
      return saved?.revision??null;
     }
    };

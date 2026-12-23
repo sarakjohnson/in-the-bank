@@ -309,6 +309,59 @@ test('failed storage cannot replace an older tab’s only copy, both changes are
   assert.ok(copies.some(p=>p.data.dinner===5));
  }finally{f.store.dispose()}
 });
+for(const [kind,payload] of [['household',oldGroceries],['wellness',note(0)]]){
+ test(kind+': confirm a lost acknowledgement by reading the exact next revision',async()=>{
+  const f=fixture();
+  try{
+   const write=f.api.write;
+   f.api.write=async(...args)=>{await write(...args);throw Error('response lost')};
+   f.store.queue(kind,payload);await f.store.flush();
+   assert.equal(f.store.hasPending(),true);
+   f.records[kind].data=Object.fromEntries(Object.entries(payload).reverse());
+   f.api.write=write;await f.store.flush();
+   assert.equal(f.store.hasPending(),false);
+   assert.equal(f.store.parts[kind].revision,1);
+   assert.equal(f.records[kind].revision,1);
+   assert.equal(f.store.conflicts[kind],undefined);
+   assert.equal(f.store.errors[kind],undefined);
+  }finally{f.store.dispose()}
+ });
+}
+test('reconciliation rejects different list order, skipped revisions and unavailable reads',async()=>{
+ const local={...household(),manual:{0:['One','Two']}};
+ for(const reason of ['reordered','later','invalid','denied']){
+  const f=fixture();
+  try{
+   f.store.queue('household',local);
+   f.records.household={revision:reason==='later'?2:1,data:clone(local)};
+   if(reason==='reordered')f.records.household.data.manual[0].reverse();
+   if(reason==='invalid')f.records.household.data.extra=true;
+   if(reason==='denied')f.api.read=async()=>{throw Error('access denied')};
+   await f.store.flush();
+   assert.ok(f.store.hasPending(),reason);
+   assert.deepEqual(f.store.drafts('household')[0][1].data,local);
+   if(['reordered','later'].includes(reason))assert.equal(f.store.conflicts.household,true);
+   else assert.ok(f.store.errors.household);
+  }finally{f.store.dispose()}
+ }
+});
+test('an edit made during receipt verification remains queued at the new revision',async()=>{
+ const f=fixture();
+ try{
+  f.store.queue('household',oldGroceries);
+  f.records.household={revision:1,data:oldGroceries};
+  const read=f.api.read;
+  f.api.read=k=>{f.store.queue('household',portions);return read(k)};
+  await f.store.flush();
+  assert.equal(f.store.hasPending(),true);
+  assert.equal(f.store.parts.household.revision,1);
+  assert.deepEqual(f.store.parts.household.data,portions);
+  await f.store.flush();
+  assert.equal(f.records.household.revision,2);
+  assert.deepEqual(f.records.household.data,portions);
+ }finally{f.store.dispose()}
+});
+
 test('an older tab writing during an upload survives the acknowledgement and a stale poll',async()=>{
  const f=fixture();
  try{

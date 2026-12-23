@@ -230,4 +230,4 @@ async function household(browser, url, accounts, phase, upgrade, hosted) {
     document.querySelector('#auth-message')?.textContent.length > 0);
   assert.equal(await fresh.locator('#nav button').count(),0);
 }
-module.exports = {household};
+module.exports = {household, signIn};

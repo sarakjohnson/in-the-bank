@@ -52,7 +52,7 @@
    for(const kind of kinds){
     if(this.parts[kind].dirty&&!this.draftKeys[kind])this.saveDraft(kind);
    }
-   this.persist(null);this.emit();
+   this.persist(null,{expected:raw});this.emit();
   }
   backup(raw){
    const key=this.recoveryKey||this.metaKey+':recovery:'+unique();
@@ -95,12 +95,32 @@
    if(this.storage instanceof Map)this.storage.delete(key);
    else this.storage.removeItem?.(key);
   }
+  putDraft(kind,part){
+   const key=this.metaKey+':draft:'+kind+':'+unique();
+   this.storage.setItem(key,JSON.stringify(part));
+   return key;
+  }
+  // An older tab can still write the shared mirror without creating a draft.
+  // Capture its edit before a replacement, retry or late acknowledgement.
+  legacy(kind){
+   const raw=this.storage.getItem(this.metaKey);
+   const part=raw!==null&&this.parsePending(raw)[kind];
+   return part?.dirty&&!part.draftKey?part:null;
+  }
+  protectLegacy(kind,part,acknowledged){
+   if(!part||sameEdit(part,this.parts[kind])||(acknowledged&&sameEdit(part,acknowledged)))return;
+   const rows=this.drafts(kind);
+   try{
+    if(!rows.some(([,saved])=>sameEdit(part,saved)))rows.push([this.putDraft(kind,part),part]);
+   }finally{
+    // Quota failure must still stop the upload and leave the mirror untouched.
+    this.markMultiple(kind,rows);
+   }
+  }
   saveDraft(kind){
    const previous=this.draftKeys[kind];
    try{
-    const key=this.metaKey+':draft:'+kind+':'+unique();
-    this.storage.setItem(key,JSON.stringify(this.parts[kind]));
-    this.draftKeys[kind]=key;
+    this.draftKeys[kind]=this.putDraft(kind,this.parts[kind]);
     this.removeDraft(previous);
     const rows=this.drafts(kind);
     if(rows.length>1)this.markMultiple(kind,rows);
@@ -118,7 +138,9 @@
    for(const kind of kinds){
     const current=this.parts[kind];
     copies[kind]=this.drafts(kind).map(([,part])=>part);
-    if(current.dirty&&!copies[kind].some(part=>sameEdit(part,current)))copies[kind].push(current);
+    for(const edit of [current,this.legacy(kind)]){
+     if(edit?.dirty&&!copies[kind].some(part=>sameEdit(part,edit)))copies[kind].push(edit);
+    }
    }
    return JSON.stringify(copies);
   }
@@ -126,13 +148,16 @@
   writeRaw(kind){try{this.storage.setItem(this.keys[kind],JSON.stringify(this.parts[kind].data))}catch{this.errors.local='Could not save an offline copy. Keep this page open and export a backup.'}}
   // Update only the changed stream in the compatibility mirror. In
   // particular, a clean poll and a failed request have nothing to persist.
-  persist(kind){
+  persist(kind,{expected,acknowledged}={}){
    try{
     const raw=this.storage.getItem(this.metaKey);
+    if(!kind&&raw!==expected)throw Error('Pending changes arrived during loading.');
     const next=kind&&raw!==null?this.parsePending(raw):{...this.parts};
+    if(kind&&next[kind].dirty&&!next[kind].draftKey)this.protectLegacy(kind,next[kind],acknowledged);
     for(const k of kind?[kind]:kinds){
      const part=this.parts[k];
-     if(kind&&!part.dirty&&next[k].dirty&&next[k].draftKey!==this.draftKeys[k])continue;
+     if(kind&&!part.dirty&&next[k].dirty&&next[k].draftKey!==this.draftKeys[k]&&
+        !(acknowledged&&sameEdit(next[k],acknowledged)))continue;
      next[k]=part.dirty?{...part,draftKey:this.draftKeys[k]}:part;
      this.writeRaw(k);
     }
@@ -166,15 +191,18 @@
      const sent=JSON.stringify(part.data),revision=part.revision;
      const draft=this.draftKeys[kind];
      try{
+      this.protectLegacy(kind,this.legacy(kind));
+      if(this.conflicts[kind])continue;
       const rows=this.drafts(kind);
       if(rows.some(([key])=>key!==draft)){this.markMultiple(kind,rows);continue}
       if(draft&&this.storage.getItem(draft)===null){this.conflicts[kind]=true;continue}
-      const next=await this.api.write(kind,revision,JSON.parse(sent));
+      const data=JSON.parse(sent);
+      const next=await this.api.write(kind,revision,data);
       if(next===null){this.conflicts[kind]=true;continue}
       if(next!==revision+1)throw Error('Invalid server revision');
       part.revision=next;part.dirty=JSON.stringify(part.data)!==sent;delete this.errors[kind];
       if(part.dirty)this.saveDraft(kind);
-      if(this.persist(kind)&&!part.dirty){
+      if(this.persist(kind,{acknowledged:{revision,data}})&&!part.dirty){
        this.removeDraft(this.draftKeys[kind]);delete this.draftKeys[kind];
       }
      }catch(error){this.errors[kind]='Could not sync '+kind+' changes. Reconnect or retry from Settings.';}
@@ -188,7 +216,7 @@
     try{
      const remote=await this.api.read(kind);
      if(!remote||!this.validate[kind](remote.data)||!Number.isSafeInteger(remote.revision)||remote.revision<0)throw Error('Invalid server data');
-     if(!part.dirty&&remote.revision>part.revision&&!this.drafts(kind).length){part.data=clone(remote.data);part.revision=remote.revision;this.persist(kind);this.onRemote(kind,clone(part.data));}
+     if(!part.dirty&&remote.revision>part.revision&&!this.drafts(kind).length&&!this.legacy(kind)){part.data=clone(remote.data);part.revision=remote.revision;this.persist(kind);this.onRemote(kind,clone(part.data));}
      delete this.errors[kind];
     }catch{this.errors[kind]='Cannot refresh '+kind+' data. Your device copy is kept.';}
    }
@@ -197,8 +225,12 @@
   async useServer(){
    if(this.running)throw Error('Wait for the current save to finish.');
    const keys=()=>kinds.flatMap(kind=>this.drafts(kind).map(([k])=>k));
-   const sequence=this.sequence,records={},before=keys();
-   if(before.some(key=>!this.reviewKeys.has(key)&&!Object.values(this.draftKeys).includes(key)))throw Error('Other tabs have pending edits. Reload to review them first.');
+   const sequence=this.sequence,records={},before=keys(),raw=this.storage.getItem(this.metaKey);
+   const unreviewed=k=>{
+    const edit=this.legacy(k);
+    return edit&&!this.drafts(k).some(([,saved])=>sameEdit(saved,edit));
+   };
+   if(kinds.some(unreviewed)||before.some(key=>!this.reviewKeys.has(key)&&!Object.values(this.draftKeys).includes(key)))throw Error('Other tabs have pending edits. Reload to review them first.');
    this.running=true;
    try{
     for(const kind of kinds){
@@ -206,19 +238,19 @@
      if(!remote||!this.validate[kind](remote.data)||!Number.isSafeInteger(remote.revision)||remote.revision<0)throw Error('Invalid server data; your device copy has been kept.');
      records[kind]=remote;
     }
-    if(sequence!==this.sequence||JSON.stringify(keys())!==JSON.stringify(before))throw Error('New edits arrived while loading. Your device copy has been kept; try again.');
+    if(sequence!==this.sequence||this.storage.getItem(this.metaKey)!==raw||JSON.stringify(keys())!==JSON.stringify(before))throw Error('New edits arrived while loading. Your device copy has been kept; try again.');
     for(const kind of kinds){
      const remote=records[kind];this.parts[kind]={data:clone(remote.data),revision:remote.revision,dirty:false};
      delete this.conflicts[kind];delete this.errors[kind];this.onRemote(kind,clone(remote.data));
     }
-    if(this.persist(null)){
+    if(this.persist(null,{expected:raw})){
      before.forEach(key=>this.removeDraft(key));
      this.draftKeys={};this.multiple=false;this.reviewKeys=new Set();delete this.errors.tabs;
     }
     this.emit();
    }finally{this.running=false}
   }
-  hasPending(){return kinds.some(k=>this.parts[k].dirty||this.drafts(k).length>0)}
+  hasPending(){return kinds.some(k=>this.parts[k].dirty||this.drafts(k).length>0||this.legacy(k))}
   dispose(){clearTimeout(this.timer)}
  }
  if(typeof module!=='undefined'&&module.exports)module.exports={Store};else root.BankSync={Store};

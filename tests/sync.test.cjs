@@ -228,6 +228,117 @@ test('server resolution cannot discard a draft made in another tab during the re
  }finally{a.store.dispose();b.store.dispose()}
 });
 
+// Deployed clients update the shared :pending snapshot without a draft key.
+// Simulate a tab already open when the other tab accepts a shell update.
+function legacyEdit(f,kind,data){
+ const pending=JSON.parse(f.storage.getItem(f.store.metaKey));
+ pending[kind]={data,revision:0,dirty:true};
+ f.storage.setItem(f.store.keys[kind],JSON.stringify(data));
+ f.storage.setItem(f.store.metaKey,JSON.stringify(pending));
+}
+const oldGroceries={...household(),manual:{0:['Synthetic grocery']}};
+const portions={...household(),dinner:5};
+const note=day=>({...privateDefaults(),journal:{[key(day)]:{Notes:'Synthetic day '+day}}});
+
+for(const [kind,older,newer] of [['household',oldGroceries,portions],['wellness',note(0),note(1)]]){
+ for(const first of ['legacy','candidate']){
+  test(kind+': protect both edits before retry and after restart when '+first+' writes first',async()=>{
+   const f=fixture();
+   try{
+    if(first==='legacy')legacyEdit(f,kind,older);
+    f.store.queue(kind,newer);
+    if(first==='candidate')legacyEdit(f,kind,older);
+    await f.store.flush();
+    assert.equal(f.writes.length,0);
+    assert.equal(f.store.conflicts[kind],true);
+    // An idle older tab can still rewrite its own two-part snapshot.
+    const drafts=JSON.parse(f.store.recoveryCopy())[kind];
+    assert.equal(drafts.length,2);
+    for(const change of [older,newer])assert.ok(drafts.some(p=>JSON.stringify(p.data)===JSON.stringify(change)));
+    const mirror=JSON.parse(f.storage.get(f.store.metaKey));
+    mirror[kind]={data:f.records[kind].data,revision:0,dirty:false};
+    f.storage.set(f.store.metaKey,JSON.stringify(mirror));
+    const g=fixture({storage:f.storage});
+    try{
+     await g.store.flush();assert.equal(g.writes.length,0);
+     assert.deepEqual(JSON.parse(g.store.recoveryCopy())[kind],drafts);
+     await g.store.useServer();assert.equal(g.store.hasPending(),false);
+    }finally{g.store.dispose()}
+   }finally{f.store.dispose()}
+  });
+ }
+}
+test('a legacy change written during confirmation is never discarded by loading the server',async()=>{
+ const f=fixture();
+ try{
+  f.store.queue('household',portions);
+  const read=f.api.read;
+  f.api.read=async k=>{if(k==='wellness')legacyEdit(f,'wellness',note(0));return read(k)};
+  await assert.rejects(f.store.useServer(),/New edits/);
+  assert.deepEqual(JSON.parse(f.storage.get(f.store.metaKey)).wellness.data,note(0));
+  await assert.rejects(f.store.useServer(),/Other tabs/);
+ }finally{f.store.dispose()}
+});
+test('a late legacy write prevents a clean refresh from replacing pending data',async()=>{
+ const f=fixture();
+ try{
+  legacyEdit(f,'household',oldGroceries);
+  assert.ok(f.store.hasPending());
+  f.records.household={revision:1,data:portions};
+  await f.store.pull();
+  assert.deepEqual(JSON.parse(f.storage.get(f.store.metaKey)).household.data,oldGroceries);
+  assert.equal(f.remote.length,0);
+  f.store.queue('wellness',note(0));await f.store.flush();
+  assert.deepEqual(f.writes.map(w=>w.kind),['wellness']);
+ }finally{f.store.dispose()}
+});
+test('failed storage cannot replace an older tab’s only copy, both changes are exportable',async()=>{
+ const f=fixture();
+ try{
+  legacyEdit(f,'household',oldGroceries);
+  const before=new Map(f.storage);
+  f.storage.setItem=(k,v)=>{if(k.includes(':draft:'))throw Error('quota');f.storage.set(k,v)};
+  f.store.queue('household',portions);
+  await f.store.flush();
+  assert.equal(f.writes.length,0);
+  assert.deepEqual(new Map(f.storage),before);
+  assert.match(f.store.errors.local,/Keep this page open/);
+  const copies=JSON.parse(f.store.recoveryCopy()).household;
+  assert.equal(copies.length,2);
+  assert.ok(copies.some(p=>p.data.manual[0]));
+  assert.ok(copies.some(p=>p.data.dinner===5));
+ }finally{f.store.dispose()}
+});
+test('an older tab writing during an upload survives the acknowledgement and a stale poll',async()=>{
+ const f=fixture();
+ try{
+  const write=f.api.write;
+  f.api.write=(...args)=>{legacyEdit(f,'household',oldGroceries);return write(...args)};
+  f.store.queue('household',portions);await f.store.flush();
+  assert.equal(f.records.household.data.dinner,5);
+  assert.equal(f.store.conflicts.household,true);
+  const raw=JSON.parse(f.storage.get(f.store.metaKey));
+  raw.household={data:household(),dirty:false,revision:0};
+  f.storage.set(f.store.metaKey,JSON.stringify(raw));
+  const g=fixture({storage:f.storage,initial:{household:portions,household_revision:1,wellness:privateDefaults(),wellness_revision:0}});
+  try{
+   assert.deepEqual(g.store.parts.household.data,oldGroceries);
+   assert.equal(g.store.conflicts.household,true);
+   await g.store.flush();assert.equal(g.writes.length,0);
+  }finally{g.store.dispose()}
+ }finally{f.store.dispose()}
+});
+test('an identical unkeyed copy is retried just once without creating a conflict',async()=>{
+ const f=fixture();
+ try{
+  legacyEdit(f,'household',portions);
+  f.store.queue('household',portions);await f.store.flush();
+  assert.equal(f.writes.length,1);
+  assert.equal(f.store.hasPending(),false);
+  assert.equal(f.store.multiple,false);
+ }finally{f.store.dispose()}
+});
+
 test('a dirty legacy tab and a new draft survive a mixed-version restart',()=>{
  const a=fixture();
  const older=JSON.parse(a.storage.get(a.store.metaKey));

@@ -82,8 +82,12 @@ const check=async(name,fn)=>{await fn();console.log('PASS '+name)};
 const signIn=async page=>{await page.locator('#auth-email').fill('synthetic@example.invalid');await page.locator('#auth-password').fill('synthetic-password');await page.locator('#auth-submit').click();await page.locator('#nav button').first().waitFor()};
 (async()=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'bank-auth-'));
- const server=createServer(build(dir,{config:{url:'https://synthetic.supabase.co',publishableKey:'sb_publishable_synthetic'}}), (file,bytes)=>{
+ const config={url:'https://synthetic.supabase.co',publishableKey:'sb_publishable_synthetic'};
+ let deployed=false;
+ const oldFile=require('./support/deployed-shell.cjs').deployedShell(dir,config);
+ const server=createServer(build(path.join(dir,'candidate'),{config}), (file,bytes)=>{
   if(file==='vendor/supabase.js')return Buffer.from(sdkFixture);
+  if(deployed)return oldFile(file);
   if(file==='engine.js'&&legacyValidator)return Buffer.from(bytes.toString().replace('![1, 2, 3].includes(s.version)','![1].includes(s.version)'));
   if(file==='sw.js'&&workerSuffix)return Buffer.from(bytes.toString().replace(cacheVersion,cacheVersion+workerSuffix));
   return bytes;
@@ -93,6 +97,22 @@ const signIn=async page=>{await page.locator('#auth-email').fill('synthetic@exam
   for(const [name,type] of [['chromium',chromium],['webkit',webkit]]){
    const browser=await type.launch(name==='chromium'?{channel:'chromium'}:{});
    try{
+    for(const pathname of ['/','/in-the-bank/'])for(const mixed of [false,true]){
+     const label=name+' '+pathname+' deployed upgrade '+(mixed?'mixed tabs':'pending edits');
+     await check(label,async()=>{
+      const c=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+      try{
+       deployed=true;
+       const p=await c.newPage();
+       p.setDefaultTimeout(15000);
+       await p.goto('http://127.0.0.1:'+port+pathname);await signIn(p);
+       await require('./support/shell-upgrade.cjs').upgrade(p,{
+        mixed,phase:step=>console.log(label+' / '+step),publishCandidate:()=>{deployed=false},
+        offline:value=>p.evaluate(v=>v?localStorage.setItem('fixture:offline','yes'):localStorage.removeItem('fixture:offline'),value)
+       });
+      }finally{deployed=false;await c.close()}
+     });
+    }
     const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,timezoneId:'America/Denver'});
     const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(url);await page.locator('#auth-submit').waitFor();

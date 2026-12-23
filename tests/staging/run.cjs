@@ -8,7 +8,7 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { chromium } = require('playwright');
 const { build } = require('../../scripts/build.cjs');
 const { createServer } = require('../../scripts/serve.cjs');
-const { household } = require('./household.cjs');
+const { household, signIn } = require('./household.cjs');
 const api = 'http://127.0.0.1:24321';
 const url = 'http://127.0.0.1:3000/in-the-bank/';
 const inbox = 'http://127.0.0.1:24324/api/v1/';
@@ -81,9 +81,11 @@ async function run() {
   let browser, server;
   try {
     // Always override build config. Never use the production .env file.
-    build(dir,{config:{url:hosted?.url || api,publishableKey}});
-    let previous = true;
-    server = createServer(dir, (file,bytes) => {
+    const config = {url:hosted?.url || api,publishableKey};
+    const candidate = build(join(dir,'candidate'),{config});
+    let previous = true, deployed;
+    server = createServer(candidate, (file,bytes) => {
+      if (deployed) return deployed(file);
       if (file !== 'sw.js' || !previous) return bytes;
       return Buffer.from(bytes.toString().replace(/(const CACHE = [^`]*`[^`]+)`;/, '$1-previous`;'));
     });
@@ -102,6 +104,22 @@ async function run() {
       }
       await test(accounts);
       await require('./program.cjs')(browser,url,register,phase);
+      // Only the disposable project uses the pinned previous build.
+      phase('Build the deployed shell against the isolated API');
+      deployed = require('../support/deployed-shell.cjs').deployedShell(dir,config);
+      const account = await register(browser,false);
+      const page = await signIn(browser,url,account);
+      const {upgrade,verifySynced} = require('../support/shell-upgrade.cjs');
+      await upgrade(page,{
+        phase, publishCandidate:()=>{deployed=null},
+        offline:value=>page.context().setOffline(value)
+      });
+      await page.context().close();
+      phase('Check the restored edits in a fresh Supabase session');
+      const fresh = await signIn(browser,url,account);
+      await verifySynced(fresh);
+      await fresh.context().close();
+      console.log('PASS offline upgrade from deployed shell with the real SDK');
     }
     console.log('PASS Level 2 household acceptance');
   } finally {
@@ -114,6 +132,6 @@ async function run() {
 // Playwright call logs can contain passwords, invite codes or callback URLs.
 run().catch(error => {
   console.error('FAIL ' + step + ' (' + error.name + ') at ' +
-    (error.stack?.match(/(?:household|run|program)\.cjs:\d+:\d+/)?.[0] || 'setup'));
+    (error.stack?.match(/(?:household|run|program|shell-upgrade|deployed-shell)\.cjs:\d+:\d+/)?.[0] || 'setup'));
   process.exitCode = 1;
 });

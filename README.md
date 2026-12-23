@@ -28,6 +28,8 @@ npx playwright install chromium webkit
 npm run test:browser
 ```
 
+The [installed app upgrade test](docs/VALIDATION.md#upgrading-an-installed-app) builds the previously deployed revision from Git. If a shallow local checkout lacks that revision, run `git fetch --no-tags origin 185ebbf2b839f393752fd2fa7adc63cd752ac28a` before browser or disposable staging tests. CI fetches it automatically when needed.
+
 On Linux CI, use `npx playwright install --with-deps chromium webkit`. Browser tests use a temporary localhost port, synthetic data and disposable browser profiles; screenshots in ignored `test-results/` are for visual inspection. This is Chromium and WebKit emulation, not a physical iPhone installation test.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing functionality. It covers persistence review, schema migrations, authorization checks and the database-before-shell release order.

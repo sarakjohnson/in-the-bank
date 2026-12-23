@@ -168,7 +168,7 @@ The browser must confirm synthetic signups, recover an account, join two indepen
 
 The owner completes a day, saves a conflicting change offline and reloads. After reconnecting, the test installs an updated worker while the conflict is unresolved. The device export must still contain the local value before explicit recovery. A new session verifies the server value. Moving the member to a different household must block stale access to the first household. Expired offline sessions must stay locked.
 
-The browser contracts are unchanged. Hosted testing identified a required [forward migration](PROGRAM_STORAGE.md#hosted-staging) for the program writer. The previous worker is simulated by changing its cache name. This does not exercise every historical app version. Controlled email delivery, Chromium and a disposable local database do not establish external email delivery, hosted project configuration or physical iPhone acceptance. Keep the [real-device checklist](../specs/016-household-acceptance/README.md) open for those checks.
+The browser contracts are unchanged. Hosted testing identified a required [forward migration](PROGRAM_STORAGE.md#hosted-staging) for the program writer. The general household test simulates a prior worker by changing its cache name. A separate [installed app upgrade test](#upgrading-an-installed-app) also runs the actual previously deployed code. Controlled email delivery, Chromium and a disposable local database do not establish external email delivery, hosted project configuration or physical iPhone acceptance. Keep the [real-device checklist](../specs/016-household-acceptance/README.md) open for those checks.
 
 ### Hosted Level 2
 
@@ -200,3 +200,12 @@ Follow the release review in [AGENTS.md](../AGENTS.md) before promotion. Record 
 - Run `npm test` for sparse week reads, malformed indexes, independent shared and private commands, offline settings, a second tab with a different cached week and an edit arriving during a picker request.
 - Run `npm run test:browser` for [the program view matrix](../tests/support/program-views.cjs). Use Chromium and WebKit at 320px and 390px under both URL paths. The fixtures cover a single day and a 33-day program with 8, 7, 7, 4, 5 and 2 days. Check all five tabs, preview, keyboard focus, touch, partner advancement, Day 27 completion and reopening, cross-week swaps and final review.
 - Run the disposable `npm run test:staging` with the real SDK, a fresh empty program fixture and both upgrade guards enabled. Restore the 33-day household, browse an earlier week, bank Day 27, reload and restore shared data without erasing the private week. The hosted test remains on legacy records.
+
+## Upgrading an installed app
+
+- [The baseline builder](../tests/support/deployed-shell.cjs) checks the pinned tree for [185ebbf](https://github.com/sarakjohnson/in-the-bank/commit/185ebbf2b839f393752fd2fa7adc63cd752ac28a), builds from its original allowlist and substitutes test configuration. It requires Git, tar and the matching dependency lockfile. Use a clean checkout containing this revision. When the published baseline changes, update the pinned commit, tree, cache assertion and expected upgrade behavior together.
+- `npm test` covers older and newer tabs writing in both orders, retry, delayed acknowledgements, storage exhaustion, account separation and changes during explicit recovery.
+- `npm run test:browser` runs [the upgrade scenarios](../tests/support/shell-upgrade.cjs) in Chromium and WebKit at both URL paths. Each starts on the old worker and accepts the real update prompt. One case saves shared and private edits before switching. The other leaves an older tab open, edits there first, then changes different fields in the new tab. Check recovery after reload, no silent upload and explicit resolution. Only the SDK transport is simulated.
+- `npm run test:staging` uses the real SDK and an isolated Supabase signup. Install the new worker, take the browser offline before activation, edit on the old build, accept the update offline and verify both edits after reconnect in a fresh session. The hosted staging job never switches to the old client. Keep physical iPhone and real two-person checks separate.
+
+The [December 22 reassessment](release-reviews/2026-12-22-ea1ec80.md) records the original failure, tested app versions and results.

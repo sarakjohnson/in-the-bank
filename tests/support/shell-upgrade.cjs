@@ -27,7 +27,37 @@ async function verifySynced(p){
  assert.deepEqual(await state(p),[item,first,false,false]);
  assert.equal(await p.evaluate(()=>JSON.stringify(BankCloud.store.parts.household.data).includes('Synthetic note')),false);
 }
-async function upgrade(p,{publishCandidate,offline,mixed=false,phase}){
+// On a failure report only status flags and request counts. Never log the
+// session, request URLs, response bodies, storage keys or either draft.
+async function reconnect(p,offline,automatic){
+ const writes={};
+ const observe=response=>{
+  const match=new URL(response.url()).pathname.match(/\/rest\/v1\/itb_(household|wellness)_state$/);
+  if(match&&response.request().method()==='PATCH'){
+   const key=match[1]+'-'+response.status();
+   writes[key]=(writes[key]||0)+1;
+  }
+ };
+ p.on('response',observe);
+ try{
+  await p.waitForFunction(()=>!BankCloud.store.running);
+  await offline(false);
+  if(!automatic)await p.evaluate(()=>BankCloud.retry());
+  await p.waitForFunction(()=>!BankCloud.store.running&&!BankCloud.store.hasPending());
+ }catch(error){
+  const flags=await p.evaluate(()=>{
+   const s=globalThis.BankCloud?.store;
+   if(!s)return {locked:true};
+   const stream=k=>({pending:s.parts[k].dirty,revision:s.parts[k].revision,
+    conflict:!!s.conflicts[k],error:!!s.errors[k],drafts:s.drafts(k).length});
+   return {online:navigator.onLine,running:s.running,multiple:s.multiple,
+    storageError:!!s.errors.local,household:stream('household'),wellness:stream('wellness')};
+  }).catch(()=>({pageUnavailable:true}));
+  console.error('Upgrade reconnect state',JSON.stringify({flags,writes}));
+  throw error;
+ }finally{p.off('response',observe)}
+}
+async function upgrade(p,{publishCandidate,offline,mixed=false,automatic=false,phase}){
  const context=p.context(),errors=[];
  p.on('pageerror',e=>errors.push(e.name));
  await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
@@ -60,10 +90,7 @@ async function upgrade(p,{publishCandidate,offline,mixed=false,phase}){
  if(!mixed){
   phase('Reopen offline on the new shell and sync both edits');
   assert.deepEqual(await state(p),[item,first,true,true]);
-  await p.waitForFunction(()=>!BankCloud.store.running);
-  await offline(false);
-  await p.evaluate(()=>BankCloud.retry());
-  await p.waitForFunction(()=>!BankCloud.store.running&&!BankCloud.store.hasPending());
+  await reconnect(p,offline,automatic);
   await p.reload();await ready(p);await verifySynced(p);
  }else{
   phase('Edit from an older open tab first, then the updated tab');

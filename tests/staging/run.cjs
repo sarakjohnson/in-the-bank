@@ -106,20 +106,26 @@ async function run() {
       await require('./program.cjs')(browser,url,register,phase);
       // Only the disposable project uses the pinned previous build.
       phase('Build the deployed shell against the isolated API');
-      deployed = require('../support/deployed-shell.cjs').deployedShell(dir,config);
-      const account = await register(browser,false);
-      const page = await signIn(browser,url,account);
+      const oldFile = require('../support/deployed-shell.cjs').deployedShell(dir,config);
       const {upgrade,verifySynced} = require('../support/shell-upgrade.cjs');
-      await upgrade(page,{
-        phase, publishCandidate:()=>{deployed=null},
-        offline:value=>page.context().setOffline(value)
-      });
-      await page.context().close();
-      phase('Check the restored edits in a fresh Supabase session');
-      const fresh = await signIn(browser,url,account);
-      await verifySynced(fresh);
-      await fresh.context().close();
-      console.log('PASS offline upgrade from deployed shell with the real SDK');
+      // Use separate accounts and profiles. Both paths must pass on the first
+      // attempt, including a normal reconnect without pressing Sync now.
+      for (const automatic of [false,true]) {
+        deployed = oldFile;
+        const account = await register(browser,false);
+        const page = await signIn(browser,url,account);
+        const mode = automatic ? 'automatic reconnect' : 'explicit retry';
+        await upgrade(page,{
+          automatic, phase:label=>phase(mode+' / '+label), publishCandidate:()=>{deployed=null},
+          offline:value=>page.context().setOffline(value)
+        });
+        await page.context().close();
+        phase('Check the restored edits in a fresh Supabase session');
+        const fresh = await signIn(browser,url,account);
+        await verifySynced(fresh);
+        await fresh.context().close();
+        console.log('PASS offline upgrade from deployed shell with the real SDK / '+mode);
+      }
     }
     console.log('PASS Level 2 household acceptance');
   } finally {
